@@ -958,10 +958,6 @@ h1, h2, h3 {
       <b>4. Bay Platform 1A</b>
       <small>CAD Plan · Stub Pocket Track</small>
      </button>
-     <button type="button" class="layout-tab" data-tab="4" role="tab" aria-selected="false">
-      <b>5. Side PF 1 + Island PF 2&amp;3</b>
-      <small>Prototypical Station Evolution</small>
-     </button>
     </div>
 
     <div class="layout-canvas-wrap">
@@ -1069,12 +1065,8 @@ h1, h2, h3 {
 /* Track is drawn on a 1400 x H canvas. Full screen bleed utilizes entire viewport height. */
 const BUILD_LABEL='1.0.0';
 let perfRenderMs=0,perfFrames=0;
-let worstDealMs=0,worstDealRound=0,dealTimer=null,frameErrLogged=false;
-function trackWorstDeal(ms,round){
- if(ms>worstDealMs){worstDealMs=ms;worstDealRound=round;}
-}
 const W=1400;
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false});
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false}),capEl=document.getElementById('cap');
 const DPR=Math.min(2,Math.max(window.devicePixelRatio||1,(typeof screen==='undefined'?W:Math.max(screen.width,screen.height))/W));
 function calcH(w,h){
  const stg=document.querySelector('.stage');
@@ -1193,36 +1185,6 @@ function ffWrongLane(t){ // a platform the guidance wrongly points at: not the p
 const LTD_B=50;
 const limType=()=>({...TT.express,label:'Limited',col:CB?'#f0e442':'#e040fb',dwell:2.5,buf:2,pat:4,ltd:true});
 const ltdShare=()=>{const th=S&&S.theme;return S.round<4?0:th&&th.ltd!==undefined?th.ltd:.3};
-function goodsTypeFor(e,round){
- if(!e||e.key!=='goods')return null;
- const isPass=!!e.pass;
- const isLight=((round!=null?round:(S&&S.round))||1)<6;
- if(isLight){
-  return {
-   ...TT.goods,
-   label: isPass?'Thru Goods':'Light Goods',
-   cars: 4,
-   vmax: 80,
-   dwell: isPass?0:4.5,
-   buf: 3,
-   pat: 10,
-   thruFreight: isPass,
-   nonstop: isPass
-  };
- } else {
-  return {
-   ...TT.goods,
-   label: isPass?'Thru Goods':'Goods',
-   cars: 8,
-   vmax: 60,
-   dwell: isPass?0:8,
-   buf: 5,
-   pat: 12,
-   thruFreight: isPass,
-   nonstop: isPass
-  };
- }
-}
 const WEIGHTED=[];for(const k in TT)for(let i=0;i<TT[k].w;i++)WEIGHTED.push(k);
 /* Colour-blind mode: a safer palette (Okabe-Ito based, with clear light/dark steps), a pattern on each train type,
    a symbol in each signal lamp (bar = stop, ring = go) and non-red/green timer bars. Saved on the device. */
@@ -1242,27 +1204,28 @@ const barGood=()=>CB?'#56b4e9':'#3ddc84',barMid=()=>CB?'#e69f00':'#ffb547',barBa
    lanes = indexes into LANES that exist in this grade (0 through W, 1 PF1, 2 PF2, 3 PF3, 4 goods, 5 through E).
    Anything not built yet is drawn as a faint dashed outline with the round it opens in. */
 const STAGES=[
- {id:1,from:1,name:'Halt station',types:['local','express'],lanes:[1,2],loops:false,weights:{local:3,express:2},newTypes:[],
-  news:['A small halt station: Local and Express passenger trains.','Platform 1 (Local) and Platform 2 (Main) are in service.']},
- {id:2,from:4,name:'Small station',types:['local','express','goods'],lanes:[1,2,4],loops:false,weights:{local:3,express:2,goods:1.5},newTypes:['goods'],
-  news:['The freight depot has opened: Goods trains now arrive!','Light freight trains are in service: shorter and faster, they stop at the goods line to load and unload cargo.']},
- {id:3,from:5,name:'Growing station',types:['local','express','goods'],lanes:[1,2,3,4],loops:true,maint:{first:[40,60],every:[60,90],dur:20},weights:{local:3,express:2,goods:1.5},newTypes:[],
+ {id:1,from:1,name:'Halt station',types:['local','goods'],lanes:[1,4],loops:false,weights:{local:2,goods:1},newTypes:[],
+  news:['A small halt station: Local and Goods trains only.','One passenger platform (PF 1) and the goods line.']},
+ {id:2,from:4,name:'Small station',types:['local','goods','express'],lanes:[1,2,4],loops:false,weights:{local:3,goods:1.5,express:2},newTypes:['express'],
+  news:['Express trains now arrive: fast, with a short stop.','Platform 2 (main line) has been built for them.']},
+ {id:3,from:5,name:'Growing station',types:['local','goods','express'],lanes:[1,2,3,4],loops:true,maint:{first:[40,60],every:[60,90],dur:20},weights:{local:3,goods:1.5,express:2},newTypes:[],
   news:['Platform 3 opens: local and express trains can both use it.','A siding is built at each end: park a train there to let another one pass, then send it straight into the platforms beside it. The timetable boards show what is coming.','Maintenance begins: a platform will now and then close for a short while, with a warning first.']},
- {id:4,from:7,name:'Junction',types:['local','express','goods','nonstop'],lanes:[0,1,2,3,4,5],loops:true,branches:['W','E'],maint:{first:[35,55],every:[55,80],dur:20},weights:{local:3,express:2,goods:1.5,nonstop:1.5},newTypes:['nonstop'],
-  news:['Non-stop trains now arrive, and heavy freight runs on the network.','Two through lines are built so non-stop passenger and passing freight trains can speed past the station.','A branch line opens on the east side: some trains from the west are bound for it. Trains bound for it leave through the new branch signal, the one with the amber arrow.']},
- {id:5,from:10,name:'Major junction',types:['local','express','goods','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,branches:['W','E'],bothFrom:13,maint:{first:[30,50],every:[45,70],dur:25},weights:{local:3,express:2,goods:1.5,nonstop:1.5},newTypes:[],
+ {id:4,from:7,name:'Junction',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5],loops:true,branches:['W','E'],maint:{first:[35,55],every:[55,80],dur:20},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:['nonstop'],
+  news:['Non-stop trains now arrive. They never stop.','Two through lines are built so they can pass the station.','A branch line opens on the east side: some trains from the west are bound for it. Trains bound for it leave through the new branch signal, the one with the amber arrow.']},
+ {id:5,from:10,name:'Major junction',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,branches:['W','E'],bothFrom:13,maint:{first:[30,50],every:[45,70],dur:25},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
   news:['Full junction status: an extra platform (PF 4) is built.','Maintenance closures are now more frequent and last longer: plan around them.']},
- {id:6,from:16,name:'Metropolitan terminal',types:['local','express','goods','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,branches:['W','E'],bothFrom:13,maint:{first:[28,45],every:[40,62],dur:28},weights:{local:3,express:2,goods:1.5,nonstop:1.5},newTypes:[],
+ {id:6,from:16,name:'Metropolitan terminal',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,branches:['W','E'],bothFrom:13,maint:{first:[28,45],every:[40,62],dur:28},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
   news:['The station is now a metropolitan terminal: the busiest it has been.','Closures for maintenance come more often and last longer than ever.']},
- {id:7,from:21,name:'Grand Central',types:['local','express','goods','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W'],branches:['W','E'],bothFrom:13,maint:{first:[25,40],every:[35,55],dur:30},weights:{local:3,express:2,goods:1.5,nonstop:1.5},newTypes:[],
+ {id:7,from:21,name:'Grand Central',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W'],branches:['W','E'],bothFrom:13,maint:{first:[25,40],every:[35,55],dur:30},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
   news:['Grand Central: the finest station on the network, and the hardest to run.','A dedicated entry opens on the west side, coming in at an angle from the lower left. It is a new line below the west siding: some trains arrive straight onto it, and from there they can only go to PF 3 or PF 4.','Closures are at their most frequent: keep a platform in hand at all times.']},
- {id:8,from:25,name:'Grand Central twin entries',types:['local','express','goods','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W','E'],branches:['W','E'],bothFrom:13,maint:{first:[25,40],every:[35,55],dur:30},weights:{local:3,express:2,goods:1.5,nonstop:1.5},newTypes:[],
+ {id:8,from:25,name:'Grand Central twin entries',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W','E'],branches:['W','E'],bothFrom:13,maint:{first:[25,40],every:[35,55],dur:30},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
   news:['A second dedicated entry opens on the east side, from the upper right. It takes the place of the east siding.','Both ends now feed PF 3 and PF 4 directly: entry trains go only to those two platforms.']},
- {id:9,from:26,name:'Meridian Metropolis',types:['local','express','goods','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W','E'],branches:['W','E'],bothFrom:13,maint:{first:[22,36],every:[32,50],dur:30},weights:{local:3,express:2,goods:1.5,nonstop:1.5},newTypes:[],
+ {id:9,from:26,name:'Meridian Metropolis',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W','E'],branches:['W','E'],bothFrom:13,maint:{first:[22,36],every:[32,50],dur:30},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
   news:['Meridian Metropolis: a city of millions, and the final chapter. The station has never been busier.','Maintenance closures are at their most frequent. Expect the rules you trust to be tested.']}
 ];
 const stageFor=r=>{let s=STAGES[0];for(const st of STAGES)if(r>=st.from)s=st;return s};
 const LANE_FROM=LANES.map((l,i)=>Math.min(...STAGES.filter(s=>s.lanes.includes(i)).map(s=>s.from)));
+const LOOPS_FROM=Math.min(...STAGES.filter(s=>s.loops).map(s=>s.from));
 /* The journey ends at MAX_ROUND: the player gets a final rank and a score to share. A rank needs a fraction f of the level's ceiling (LV.ceil, a near-perfect run).
    Calibrated with automatic players on every level (averages of 10 journeys, as a share of the ceiling, with trains cleared early as soon as the bot reacts): reacting instantly 100%, a good player (1 to 2.5 s reactions,
    a few mistakes) about 93%, a sloppy one (2 to 4.5 s, many mistakes) about 78%, a novice (4 to 9 s, half the platforms wrong) about 54%.
@@ -1353,9 +1316,9 @@ const RANKS=[
    come in a bunch, followed by a quiet spell; fast: the whole round runs at that speed (1.5x on Easy), with fewer trains (qscale); maint: closures come this much more often; branchP: share bound for a branch; vip: a VIP train is certain. */
 const THEMES=[null,
  {name:'First Light',icon:'🌅',line:'A calm start: a few trains, well spaced. Learn the signals.',goal:'wait'},
- {name:'Express Day',icon:'⚡',line:'Expresses have little patience. Keep a platform ready for them.',goal:'wait',mix:{express:.5},ltd:.6},
+ {name:'Goods Run',icon:'📦',line:'Mostly goods trains. They are long and hold a platform for a good while: plan around them.',goal:'ontime',mix:{goods:.55}},
  {name:'Peak Hour',icon:'🚉',line:'Trains arrive in a bunch, then it falls quiet. Keep them apart.',goal:'gap',burst:[.3,.65]},
- {name:'Goods Run',icon:'📦',line:'The freight depot opens: light freight trains arrive to unload and load cargo. Plan around them.',goal:'ontime',mix:{goods:.22}},
+ {name:'Express Day',icon:'⚡',line:'Expresses have little patience. Keep a platform ready for them.',goal:'wait',mix:{express:.5},ltd:.6},
  {name:'Long Day',icon:'🕰️',line:'A marathon: twice as many trains as an ordinary round. Find a rhythm and keep it to the very last train.',goal:'plan',qscale:2},
  {name:'Signal Failure',icon:'🚨',line:'Chaos on the line: most trains are running late, a few early. Keep passengers happy and bring order back.',goal:'sat',chaos:.75},
  {name:'Through Traffic',icon:'🚄',line:'Non-stop trains thunder through. Keep their lines clear and never slow them.',goal:'gap',mix:{nonstop:.3}},
@@ -1472,7 +1435,7 @@ function at(p,s){const n=p.pts.length;let i=1;if(s<=0)i=1;else if(s>=p.total)i=n
  const a=p.pts[i-1],b=p.pts[i],L=(p.cum[i]-p.cum[i-1])||1,u=(s-p.cum[i-1])/L;
  return{x:a[0]+(b[0]-a[0])*u,y:a[1]+(b[1]-a[1])*u,a:Math.atan2(b[1]-a[1],b[0]-a[0])}}
 
-let S,sel={train:null,target:null};
+let S,sel={train:null,target:null},capTimer=0;
 /* Progress is kept on the device: the round to resume from and the score carried into it. */
 let DEMO=false; // while the demo plays, nothing is saved (progress, best score)
 const CLK=window.matchMedia&&matchMedia('(pointer:coarse)').matches?'Tap':'Click'; // player-facing verb: a touch screen taps, a mouse clicks
@@ -1484,7 +1447,7 @@ function loadProgress(){try{const r=parseInt(localStorage.getItem(K('sm_round'))
 let RUN={};try{RUN=JSON.parse(localStorage.getItem(K('sm_run'))||'{}')||{}}catch(e){RUN={}}
 function saveRun(){if(DEMO)return;try{localStorage.setItem(K('sm_run'),JSON.stringify(RUN))}catch(e){}}
 /* ---------- Promotions ----------
-   The journey is six chapters of five rounds (CH_LEN). After rounds 5, 10, 15, 20 and 25 the station is promoted to a bigger place, but only if the player qualifies: the best result recorded for each round of the chapter (REC)
+   The journey is five chapters of five rounds (CH_LEN). After rounds 5, 10, 15 and 20 the station is promoted to a bigger place, but only if the player qualifies: the best result recorded for each round of the chapter (REC)
    must meet at least three of four targets (average stars, average satisfaction, average efficiency, points against a near-perfect play, QUAL). The targets depend on the level and rise a little with each chapter. Missing them costs nothing:
    the player replays any round of the chapter, only the best result of each round counts, and a replay adds only what it improves on to the journey score. The Daily has no chapters and is never gated. */
 const CH_LEN=5;
@@ -1494,8 +1457,8 @@ const isChapterEnd=r=>r%CH_LEN===0&&r<MAX_ROUND;
 const chapterRounds=ch=>Array.from({length:CH_LEN},(_,i)=>(ch-1)*CH_LEN+i+1);
 const gated=()=>LEVEL!=='daily'&&!DEMO;
 const REFS={easy:[941,1246,1536,1997,3638,2461,2641,3148,2699,3484,3548,3051,4292,4072,5028,4889,4995,5110,5252,5240,5433,2617,5606,4536,5546,5597,5445,5221,4735,5321],normal:ROUND_REF,hard:[911,1317,1453,1781,2862,2524,2589,2679,2194,3415,3637,2695,3990,4151,4923,4846,4439,4739,4743,4785,4856,2514,4802,3314,4682,4684,4636,4411,3580,4512]}; // what a near-perfect play of each round earns on each level
-const QUAL={easy:{st:2.0,sat:80,eff:70,pts:.60},normal:{st:2.2,sat:85,eff:78,pts:.70},hard:{st:2.4,sat:88,eff:82,pts:.75}};
-const qualFor=ch=>{const q=QUAL[lvKey()],k=ch-1;return{st:q.st+.05*k,sat:q.sat+1.25*k,eff:q.eff+1.25*k,pts:q.pts+.025*k}}; // a little harder with every chapter
+const QUAL={easy:{st:1.4,sat:70,eff:60,pts:.45},normal:{st:1.8,sat:78,eff:68,pts:.55},hard:{st:2.0,sat:82,eff:74,pts:.65}};
+const qualFor=ch=>{const q=QUAL[lvKey()],k=ch-1;return{st:q.st+.05*k,sat:q.sat+1.0*k,eff:q.eff+1.0*k,pts:q.pts+.02*k}}; // a little harder with every chapter
 let REC={};try{REC=JSON.parse(localStorage.getItem(K('sm_rec'))||'{}')||{}}catch(e){REC={}}
 let REPL=null; // set while the player replays a round of a finished chapter: {round, score} = where the journey stands, gain = points it has added
 const saveRec=()=>{if(DEMO)return;try{localStorage.setItem(K('sm_rec'),JSON.stringify(REC))}catch(e){}};
@@ -1548,15 +1511,17 @@ function reset(round,score){ // on the Daily challenge the whole round is built 
  return resetCore(round,score);
 }
 function resetCore(round,score){
- perfRenderMs=0;perfFrames=0;nextDraw=0;lastFrame=0;
+ perfRenderMs=0;perfFrames=0;
  round=round||roundList()[0];score=score||0;const Q=quotaFor(round),st=stageFor(round);const prev=S;
  S={t:0,spawnT:1.2,num:101,trains:[],claims:{E:[],W:[]},score:score,roundStart:score,round:round,quota:Q,remaining:{...Q},completed:{local:0,express:0,goods:0,nonstop:0},total:Object.values(Q).reduce((a,b)=>a+b,0),over:false,done:0,held:0,pops:[],flash:null,log:[],lossHeld:0,bestAtStart:best,stage:st,branches:branchSidesFor(round,st),streak:0,bestStreak:0,maxWait:0,planMiss:0,lateCount:0,gapCount:0,sidingUsed:0,earlyParked:0,goalsShown:false,goals:[],maint:null,satSum:0,satN:0,effSum:0,effN:0,effIdle:0,effBlock:0,brSeen:0,brGiven:0,vipWarned:false,vipDone:false,
-    dealMs:0,verTries:0,dealReady:false,
     particles:[],
     ovl:0,unfair:false,replay:!!REPL,theme:themeOf(round),fast:(themeOf(round)&&themeOf(round).fast)?(LEVEL==='easy'?1.5:themeOf(round).fast):0, // the round's theme (see THEMES) and, for a fast round, its speed
     goalSeen:{},closeT:1e9,mseed:1,lossTot:0,vipAt:-1, // these three are drawn in rollTimetable
     lanes:LANES.map((l,i)=>({...l,idx:i,x0:(W-l.len)/2,busy:null,crowd:Math.floor(rnd(3,8)),pax:[],glow:0,enabled:st.lanes.includes(i),closed:false,closedT:0,warnT:0,maintKind:null}))};
  if(S.theme&&S.theme.swap){const a=S.lanes[1],b=S.lanes[2];for(const f of ['kind','ok','label']){const t=a[f];a[f]=b[f];b[f]=t}} // Switch Day: PF 1 and PF 2 swap roles (the labels on the platforms swap with them)
+ if(DEMO)rollTimetable();else dealVerifiedRound(); // see "Perfect-play check"
+ if(!DEMO&&!tutOn())for(const e of S.sched)if(!e.spawned&&e.open&&!e.vip&&!e.emg)spawnEntry(e); // the first train is on the track the moment the round begins (standing at its platform, or well along its approach), not only after the first tick; it was dealt, and tested, as a train due at t=0.3
+ S.goals=pickGoals();
  {const sb=document.getElementById('speed');if(sb){if(S.fast){speed=1;sb.textContent='Speed '+S.fast+'x (round)'}else sb.textContent='Speed '+speed+'x';sb.disabled=!!S.fast}} // a fast round has its speed fixed
  S.liveN=0;S.nextLive=5;S.allowLive=!DEMO&&LEVEL!=='daily'&&!window.__noLive&&!S.unfair; // live traffic (see liveExtra): not in the Daily, where everyone sees the same trains
  S.introPending=!DEMO;S.goalSeen={}; // the round briefing opens as soon as no other screen is in the way, and the round stays frozen until OK
@@ -1576,18 +1541,6 @@ function resetCore(round,score){
  const re=document.getElementById('roundEnd');if(re)re.hidden=true;
  introOpen=false;{const ri=document.getElementById('rIntro');if(ri)ri.hidden=true}
  emgOpen=false;{const ea=document.getElementById('emgAlert');if(ea)ea.hidden=true}
- if(dealTimer){clearTimeout(dealTimer);dealTimer=null;}
- if(DEMO||tutOn()||window.__NODRAW)ensureDeal();
- else{
-  if(S.introPending&&overlaysClear())showIntro();
-  // Ensure the briefing ribbon is actually painted on screen before the heavy deal verification starts.
-  // Note: the deal still runs on the main thread, so the briefing animation may stutter while it runs.
-  requestAnimationFrame(()=>{
-   requestAnimationFrame(()=>{
-    dealTimer=setTimeout(ensureDeal,0);
-   });
-  });
- }
 }
 /* ---------- On-screen messages: one manager ----------
    Three fixed zones, one message each, that never overlap one another, the timetable boards, the top-bar buttons and score boxes, or the round chips:
@@ -1611,6 +1564,11 @@ const Msg=(()=>{
   const bar=Math.max(sg?sg.b:0,st?st.b:0)||8;let cl=bw?bw.r+8:10,cr=be?be.l-8:vw-10;if(cr-cl<220){cl=10;cr=vw-10}
   G={vw,vh,sg,st,bw,be,ht,em,q,bar,cl,cr,chipsTop:q?q.t:vh-10};dirty=false}
  function cvRect(){if(cvDirty||!cvr){const r=cv.getBoundingClientRect();cvr={l:r.left,t:r.top,w:r.width,h:r.height};cvDirty=false}return cvr}
+ /* the part of the screen a toast must keep clear: the selected train and the platform it is going to */
+ function selRect(){
+  const t=sel&&sel.train;if(!t||!t.path)return null;const c=cvRect();if(!c.w||!c.h)return null;const sx=c.w/W,sy=c.h/H,box=[];
+  try{const p=at(t.path,t.s);box.push([p.x-50,p.y-24,p.x+50,p.y+24]);const ln=(sel.target&&sel.target.lane)||t.lane;if(ln&&ln.idx!==undefined){const b=laneBox(ln);box.push([LW-10,b[0]-6,LE+10,b[1]+6])}}catch(e){}
+  if(!box.length)return null;let u=null;for(const b of box){const r={l:c.l+b[0]*sx,t:c.t+b[1]*sy,r:c.l+b[2]*sx,b:c.t+b[3]*sy};u=u?{l:Math.min(u.l,r.l),t:Math.min(u.t,r.t),r:Math.max(u.r,r.r),b:Math.max(u.b,r.b)}:r}return u}
  /* at most two lines on a small screen, cut at a word (never in the middle of one) */
  function fitLines(el,text,maxL){
   el.textContent=text;const L=maxL||(small()?2:0);if(!L||typeof getComputedStyle==='undefined')return;
@@ -1654,6 +1612,7 @@ const Msg=(()=>{
   const l=Math.round(cx - s.w/2);
   put(B,l,t,s);
  }
+ function platRects(){const c=cvRect();if(!c.w||!c.h||!S||!S.lanes)return [];const sx=c.w/W,sy=c.h/H,o=[];try{for(const l of S.lanes){if(!l.enabled||l.thru)continue;const b=laneBox(l);o.push({l:c.l+(LW-6)*sx,t:c.t+b[0]*sy,r:c.l+(LE+6)*sx,b:c.t+b[1]*sy})}}catch(e){}return o}
  /* Message box positioned in the bottom right of the UI, directly above the Best chip and fix-to-window button */
  function placeToast(){
   const T=Z.toast;if(!T.cur){T.rect=null;return}
@@ -1670,6 +1629,7 @@ const Msg=(()=>{
  function publish(){const o=[];for(const n of ['top','banner','toast']){const Zn=Z[n],vis=n==='top'?!!Zn.rect:!!(Zn.cur&&Zn.rect);if(vis)o.push(Zn.rect)}Msg.zones=o}
  function invalidate(){dirty=true;if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;relayout()})}}
  /* ---- queue and display ---- */
+ const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
  function coachShowing(){return Z.top.els.some(e=>e&&!e.hidden)} // the tutorial or demo bar is on screen: it already tells the player what to do, so the info hints (selected, route ready, cleared) stay quiet; errors and results still show
  function setLive(Zn,pri){Zn.el.setAttribute('aria-live',pri>=3?'assertive':'polite')}
  function hide(Zn){clearTimeout(Zn.timer);Zn.cur=null;Zn.rect=null;Zn.el.classList.remove('show');publish()}
@@ -1876,8 +1836,8 @@ function showIntro(){
  $('riDots').setAttribute('aria-label','Round '+rn+' of '+rmax(LEVEL));
  if(S.unfair)$('riKick').textContent+=' · ⚠ Overload';
  $('riNews').textContent=(LEVEL!=='daily'&&S.round>1&&(S.round-1)%CH_LEN===0&&!S.replay?'★ PROMOTED: '+stationOf(S.round).name+', a '+stationOf(S.round).cls+' of about '+stationOf(S.round).pop+' people. ':'')+(th?(th.unfair&&!S.unfair?th.fairLine:th.line)+(th.falseflag?(LEVEL==='easy'?' On Easy it lies for one train in three.':' It lies every time, and a wrong exit signal is not refused.'):'')+(th.blackout&&LEVEL==='easy'?' On Easy the boards fail only for the middle of the round.':th.blackout&&LEVEL==='hard'?' On Hard the late and early tags on the trains are gone too.':'')+(S.fast?' (Speed fixed at '+S.fast+'x.)':'')+' ':'')+(S.stage.entries&&S.stage.entries.length&&!first?'Some locals and expresses arrive on the dedicated '+(S.stage.entries.length>1?'entries (west and east)':'west entry')+', at an angle: they wait at the siding signal and can only go to PF 3 or PF 4. ':'')+(first?st.news.join(' '):(th?branchNote():(branchNote()||'Bring every train in safely, on the right platform and on time.')));
- $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
- $('riGoals').innerHTML=(S.goals&&S.goals.length)?'<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>':'<h3>Round challenge</h3><div class="rgoal" style="--i:0"><span>🎯</span><span>Planning challenge...</span></div><div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>';
+ $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
+ $('riGoals').innerHTML=S.goals.length?'<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>':'';
  const demoInfo=getFeatureDemo(S.round);
  const dBtn=$('riDemo');
  if(dBtn){
@@ -1907,9 +1867,7 @@ function getFeatureDemo(r){
  return null;
 }
 function closeIntro(){
- if(!introOpen)return;
- ensureDeal();
- introOpen=false;document.getElementById('rIntro').hidden=true;sfx('select');
+ if(!introOpen)return;introOpen=false;document.getElementById('rIntro').hidden=true;sfx('select');
  if(S.round===1)say(CLK+' a train to select it.');
  checkShowcase();
 }
@@ -1997,7 +1955,7 @@ function emgHud(){
  const el=document.getElementById('emgHud');if(!el)return;
  let show=false,cls='',arrow='',txt='',time='';
  if(S&&!S.over&&!DEMO&&!SHADOW){
-  const t=S.trains.find(x=>x.emg&&x.state!=='gone'),e=!t&&S.emgWarned&&S.sched?S.sched.find(x=>x.emg&&!x.spawned):null;
+  const t=S.trains.find(x=>x.emg&&x.state!=='gone'),e=!t&&S.emgWarned?S.sched.find(x=>x.emg&&!x.spawned):null;
   const dirA=sd=>sd==='W'?'▶':'◀'; // the way it travels: from the west it runs east
   if(t){
    show=true;arrow=dirA(t.side);
@@ -2017,7 +1975,7 @@ let emgVis={t:-1e9,x0:0,x1:W};
 function drawEmgArrows(){ // red chevrons at the edge where the emergency train comes in, pointing the way it will travel
  if(!S||S.over||DEMO||emgOpen)return;
  let sd=null;const t=S.trains.find(x=>x.emg&&x.state==='arriving');
- if(t)sd=t.side;else if(S.emgWarned&&S.sched){const e=S.sched.find(x=>x.emg&&!x.spawned);if(e)sd=e.side}
+ if(t)sd=t.side;else if(S.emgWarned){const e=S.sched.find(x=>x.emg&&!x.spawned);if(e)sd=e.side}
  if(!sd)return;
  const y=INY[sd]-34,dir=sd==='E'?-1:1,now=performance.now()/1000;
  const nowMs=performance.now();
@@ -2244,19 +2202,17 @@ function buildSchedule(){
  const bf=boostOf(S.round),dense=bf>1&&!tutOn(); // dense: more trains than the old plan, so the whole timetable is packed tighter by the same factor and the round lasts about as long as before
  const quick=!DEMO&&lvKey()!=='easy'&&!tutOn(); // a livelier opening (not on Easy, in the tutorial or the demo): the first trains come close together, and the first ones are already on their approach when the round starts
  const clash=(end,a,b)=>ends[end].some(x=>a<x[1]&&b>x[0]);
- const claimsOf=(key,side,due,isPass)=>{ // the stretches of junction this train will need: its entry at its own end, its exit (or a non-stop's pass) at the far end
+ const claimsOf=(key,side,due)=>{ // the stretches of junction this train will need: its entry at its own end, its exit (or a non-stop's pass) at the far end
   const c=due+3.5,k=dense?PACE_CLAIM:1,out=[[side,c,c+(CLAIM_IN[key]+.5)*k]]; // 3.5 s: it reaches the signal, and the player takes it (k: on Normal and Hard the junction is booked a little tighter, so trains from one end can follow sooner)
-  if(TT[key].nonstop||isPass)out.push([other(side),c,c+4*k]);else out.push([other(side),c+APPR[key],c+APPR[key]+(CLAIM_IN[key]+.5)*k]);
+  if(TT[key].nonstop)out.push([other(side),c,c+4*k]);else out.push([other(side),c+APPR[key],c+APPR[key]+(CLAIM_IN[key]+.5)*k]);
   return out;
  };
  keys.forEach((key,idx)=>{
-  const isGoodsPass=key==='goods'&&S.round>=7&&Math.random()<0.45;
   const tideW=th&&th.tide?(idx/keys.length<.5?.8:.2):.5; // a tide: most trains from the west first, then from the east
   const side=Math.random()<tideW?'W':'E';
   const ent0=entryOn(side)&&(key==='local'||key==='express')&&Math.random()<ENT_SHARE[lvKey()], entL=ent0?sidingLanes(side,entryK(side)):null; // some locals and expresses arrive on a dedicated entry: they can only use the platforms it leads to
-  const candType=key==='goods'?goodsTypeFor({key,pass:isGoodsPass},S.round):TT[key];
-  let cands=S.lanes.filter(l=>l.enabled&&(candType.nonstop?(l.thru&&l.dirOnly===side):isRightLane({type:candType,key},l))&&(!ent0||entL.includes(l))),ent=ent0;
-  if(ent0&&!cands.length){ent=false;cands=S.lanes.filter(l=>l.enabled&&(candType.nonstop?(l.thru&&l.dirOnly===side):isRightLane({type:candType,key},l)))}
+  let cands=S.lanes.filter(l=>l.enabled&&isRightLane({type:TT[key],key},l)&&(!TT[key].nonstop||l.dirOnly===side)&&(!ent0||entL.includes(l))),ent=ent0;
+  if(ent0&&!cands.length){ent=false;cands=S.lanes.filter(l=>l.enabled&&isRightLane({type:TT[key],key},l)&&(!TT[key].nonstop||l.dirOnly===side))}
   if(idx){let step=Math.max(2.5,6-nc/50)*rnd(.7,1.3)*LV.gap*(1+.3*(S.calm||0))/(dense?bf:1);
    if(bw){const f=idx/keys.length;if(f>=bw[0]&&f<bw[1])step*=.3;else if(f>=bw[1]&&f<bw[1]+.1)step*=2.2} // a burst of trains, then a quiet spell
    if(quick&&idx<=2)step*=idx===1?.5:.75; // the second and third trains follow quickly (the booking below still keeps every platform and junction free, and the perfect-play check tests the result)
@@ -2267,13 +2223,13 @@ function buildSchedule(){
   if(ov){best=pick(cands);bs=want}
   else for(const l of cands){ // earliest time this platform is free AND the junction ends are free for this train's entry and exit
    let s=Math.max(want,booked[l.idx]||0);
-   for(let k=0;k<400&&claimsOf(key,side,s,isGoodsPass).some(c=>clash(c[0],c[1],c[2]));k++)s+=.5;
+   for(let k=0;k<400&&claimsOf(key,side,s).some(c=>clash(c[0],c[1],c[2]));k++)s+=.5;
    if(s<bs){bs=s;best=l}
   }
   if(!best){bs=want;best={idx:null}}
-  tc=bs;if(best.idx!=null)booked[best.idx]=Math.max(booked[best.idx]||0,tc+(isGoodsPass?4:OCC[key])*(dense?PACE_OCC:1)); // quick (Normal and Hard): a platform is booked for 70% of its usual time, so the next train follows sooner and the station is busier; the perfect-play check still re-deals any timetable that turns out unfair
-  for(const c of claimsOf(key,side,tc,isGoodsPass))ends[c[0]].push([c[1],c[2]]);
-  out.push({id:idx,t:tc,sched:tc,dev:0,side,key,dest:'main',vip:false,spawned:false,slot:best.idx,entry:ent,ltd:key==='express'&&Math.random()<ltdShare(),pass:isGoodsPass});
+  tc=bs;if(best.idx!=null)booked[best.idx]=Math.max(booked[best.idx]||0,tc+OCC[key]*(dense?PACE_OCC:1)); // quick (Normal and Hard): a platform is booked for 70% of its usual time, so the next train follows sooner and the station is busier; the perfect-play check still re-deals any timetable that turns out unfair
+  for(const c of claimsOf(key,side,tc))ends[c[0]].push([c[1],c[2]]);
+  out.push({id:idx,t:tc,sched:tc,dev:0,side,key,dest:'main',vip:false,spawned:false,slot:best.idx,entry:ent,ltd:key==='express'&&Math.random()<ltdShare()});
  });
  // An emergency train: one non-stop train carries emergency supplies and must never stop. It is chosen before the early/late running is drawn (not at the very start, so the alert has time to come first), and it and the trains scheduled close to it then run exactly to time, so the junction is free when it arrives.
  let emgE=null;
@@ -2338,7 +2294,7 @@ function buildSchedule(){
  return out;
 }
 function spawnEntry(e){
- const sd=e.side,key=e.key;S.remaining[key]--;const type=e.ltd?limType():(key==='goods'?goodsTypeFor(e,S.round):TT[key]),iy=INY[sd];
+ const sd=e.side,key=e.key;S.remaining[key]--;const type=e.ltd?limType():TT[key],iy=INY[sd];
  const ent=!!e.entry&&entryOn(sd),ek=entryK(sd),eiy=iy+ldy(sd,ek); // an entry train comes in on the dedicated entry and runs up to the siding signal
  let epath=null,esWait=0;
  if(ent){const rp=roundPath(mir(sd,[entryStart(sd,ek,eiy),[1170,eiy],[LHOLD,eiy]]),THROAT_R);epath=mkPath(rp.pts);esWait=epath.cum[rp.map[2]]}
@@ -2358,8 +2314,8 @@ function spawnEntry(e){
  }
  if(e.emg){t.emg=true;t.pat=6*LV.pat;announce('EMERGENCY train '+t.num+' is entering from the '+SIDE[sd]+'! Tap it and clear its through line now, before it reaches the signal.','🚨',3)} // (a non-stop train that carries emergency supplies: it must never stop)
  // Branch destinations: some trains from a side with a branch line are bound for it. In the first round with a branch, at least one is.
- t.dest=e.dest;t.exitChoice=branchOn(sd)&&!type.nonstop&&!(type&&type.thruFreight);
- if(key==='goods'&&!(type&&type.thruFreight)){t.gmode=S.gToggle?'load':'unload';S.gToggle=!S.gToggle} // goods trains alternate: unloaded, then loaded
+ t.dest=e.dest;t.exitChoice=branchOn(sd)&&!type.nonstop;
+ if(key==='goods'){t.gmode=S.gToggle?'load':'unload';S.gToggle=!S.gToggle} // goods trains alternate: unloaded, then loaded
  if(e.pre)t.s=Math.round(t.sWait*e.pre); // opening trains start part of the way along their approach, so there is traffic in view as soon as the round begins
  e.spawned=true;S.trains.push(t);
  if(e.open)openTrain(t,e);
@@ -2523,7 +2479,7 @@ function drawBranches(){
 /* ---------- routes ---------- */
 function stopXFor(l,t){return l.x0+(l.len-t.L)/2}
 function buildPath(t,tg,tailKey,rebuild){ // rebuild: used at the exit, when the player sends a train a different way than the one it was built for
- const i=t.iy,tail=tailLocal(t.side,i,tailKey||t.dest||'main'),fromOuter=rebuild?!t.fromLoop:(t.viaEntry?false:(t.state==='outer'||t.state==='arriving')),lk=rebuild?t.loopFrom:t.loopK;
+ const i=t.iy,rp0={},tail=tailLocal(t.side,i,tailKey||t.dest||'main'),fromOuter=rebuild?!t.fromLoop:(t.viaEntry?false:(t.state==='outer'||t.state==='arriving')),lk=rebuild?t.loopFrom:t.loopK;
  if(tg.kind==='loop'){
   if(t.viaEntry)return null;
   const iy=i+ldy(t.side,tg.k);
@@ -2550,7 +2506,7 @@ function sidingLanes(side,k){ // the platforms a siding leads straight to
  if(!near)return[];
  return S.lanes.filter(l=>l.enabled&&!l.thru&&(near.isl===undefined?l===near:l.isl===near.isl));
 }
-const isRightLane=(t,l)=>(t.key==='goods'&&(t.type&&t.type.thruFreight))?(!!l.thru||l.kind==='Goods'):(t.type.nonstop?!!l.thru:(!l.thru&&(l.kind==='Goods'?t.key==='goods':(t.key!=='goods'&&!!l.ok&&l.ok.includes(t.key)))));
+const isRightLane=(t,l)=>t.type.nonstop?!!l.thru:(!l.thru&&(l.kind==='Goods'?t.key==='goods':(t.key!=='goods'&&!!l.ok&&l.ok.includes(t.key))));
 function entrySeg(t,tg){ // the junction route an entering train claims: from the siding it waits in, or from the approach line
  if(tg.kind!=='lane')return null;
  if(t.state==='loop'){const lk=t.loopK||t.loopFrom;return[[X(t.side,peelX(t.iy+ldy(t.side,lk),tg.lane)),t.iy+ldy(t.side,lk)],[X(t.side,LE),LY(tg.lane.idx)]]}
@@ -2580,7 +2536,7 @@ function checkEntry(t,tg){
   if(entryOn(t.side)&&tg.k===entryK(t.side))return 'That line is a dedicated entry: trains arrive on it, they cannot be sent into it.';
   if(t.state==='loop')return 'Only a train at the outer signal can enter a siding.';
   if(S.trains.some(q=>q.side===t.side&&q.loopK===tg.k&&q.state!=='gone'))return 'The siding is already occupied.';
-  if(t.type.nonstop&&!(t.type&&t.type.thruFreight))return 'Non-stop trains never stop, so they do not use sidings.';
+  if(t.type.nonstop)return 'Non-stop trains never stop, so they do not use sidings.';
   {const sl=sidingLanes(t.side,tg.k);if(!sl.some(l=>isRightLane(t,l)))return 'The siding leads to '+(sl.map(l=>l.name).join(' and ')||'no platform')+', which this train cannot use.'}
  }
  if(t.viaEntry&&t.state==='arriving')return 'It is still on its way in: wait until it reaches the siding signal.';
@@ -2779,8 +2735,6 @@ function getPlaytestSummary(isFinale){
  const sat=(isFinale&&FIN)?FIN.sat:Math.round(satNow());
  const eff=(isFinale&&FIN)?FIN.eff:Math.round(effNow());
  const avgCost=perfFrames>0?(perfRenderMs/perfFrames).toFixed(2)+' ms (cost, throttled to 60 FPS, '+perfFrames+' frames)':'N/A';
- const dealSetup=(S&&S.dealMs!==undefined)?S.dealMs+' ms ('+(S.verTries||1)+' tries)':'N/A';
- const worstSetup=worstDealMs>0?worstDealMs+' ms (round '+worstDealRound+')':'N/A';
  const vp=window.innerWidth+'x'+window.innerHeight;
  const dpr=(window.devicePixelRatio||1).toFixed(2);
  const ua=navigator.userAgent||'unknown';
@@ -2794,8 +2748,6 @@ function getPlaytestSummary(isFinale){
   'Stars: '+st,
   'Passenger Satisfaction: '+sat+'%',
   'Operating Efficiency: '+eff+'%',
-  'Round setup: '+dealSetup,
-  'Worst round setup: '+worstSetup,
   'Average Frame Time: '+avgCost,
   'Viewport: '+vp+' @ '+dpr+'x',
   'User Agent: '+ua,
@@ -2844,7 +2796,7 @@ function fallbackCopySummary(text){
   say('Could not copy summary','bad');
  }
 }
-const STAR_REF=150,STAR2=70,STAR3=90; // stars: the score part runs from 55% to 100% of what the test play of this round earned per train (STAR_REF if unknown); satisfaction counts from 85% to 100%, efficiency from 80% to 100%; 2 stars at performance 70, 3 stars at 90
+const STAR_REF=150,STAR2=70,STAR3=90; // stars: the score part runs from 55% to 100% of what a perfect play of this round earned per train (STAR_REF if unknown); satisfaction counts from 85% to 100%, efficiency from 80% to 100%; 2 stars at performance 70, 3 stars at 90
 function meterHtml(label,pct,good,bonusTxt){return '<div class="rmeter"><div class="ml"><span>'+label+'</span><b class="'+(good?'pos':'neg')+'">'+pct+'%</b></div><div class="satbar"><i style="width:'+Math.min(100,pct)+'%"></i><span></span></div><div class="mb">'+(bonusTxt?esc(bonusTxt):'&nbsp;')+'</div></div>'}
 function endRound(){
  if(SHADOW){S.over=true;return} // a test play off screen: no report, no saving
@@ -2852,10 +2804,10 @@ function endRound(){
  const pts=S.score-S.roundStart,avg=pts/Math.max(1,S.done); // per train handled (the same as per target train when no extra trains came)
  /* STARS. 0 = not passed (under 20 points per train). Passing earns 1 star; the other two are for how well the station was run, from three things that carry equal weight in spirit:
     the score per train (20 = a pass, STAR_REF = full marks), passenger satisfaction and operating efficiency. perf = 40% score + 30% satisfaction + 30% efficiency.
-    2 stars need perf >= STAR2, 3 stars need perf >= STAR3: a clean round with a high-scoring play gets 3; a round with several mistakes, late trains or idle platforms gets 2; a pass with many mistakes gets 1. */
+    2 stars need perf >= STAR2, 3 stars need perf >= STAR3: a clean round with a perfect play gets 3; a round with several mistakes, late trains or idle platforms gets 2; a pass with many mistakes gets 1. */
  const satV=satNow(),effV=effNow();
  const clamp01=v=>Math.max(0,Math.min(1,v));
- const ref=S.refAvg||STAR_REF; // what the test play of this very round earned per train
+ const ref=S.refAvg||STAR_REF; // what the perfect play of this very round earned per train
  const rSat=Math.min(100,S.refSat||100),rEff=Math.min(100,S.refEff||100); // satisfaction and efficiency of the test play: in a round with no perfect play the window moves down with it, so matching the best play still earns full marks
  const perf=100*(.4*clamp01((avg-.4*ref)/(.5*ref))+.3*clamp01((satV-(rSat-30))/30)+.3*clamp01((effV-(rEff-40))/40));
  const stars=avg<20?0:perf>=STAR3?3:perf>=STAR2?2:1;
@@ -3019,7 +2971,6 @@ function renderReport(){
 }
 // p = points, sat = how much this choice costs the passengers' satisfaction (out of 100)
 function matchScore(t,l){
- if(t.key==='goods'&&t.type&&t.type.thruFreight)return (l.thru||l.kind==='Goods')?{p:100,why:'through freight, way clear',sat:0}:{p:WRONGPLAT,why:'goods on passenger platform',sat:50};
  if(t.type.nonstop)return l.thru?{p:Math.max(40,Math.round(160-20*(t.entryWait||0))),why:'through, waited '+(t.entryWait||0).toFixed(1)+'s',sat:0}:{p:20,why:'had to stop',sat:15};
  if(l.kind==='Goods')return t.key==='goods'?{p:100,why:'right platform',sat:0}:{p:WRONGPLAT,why:'passenger on goods line',sat:50};
  if(t.key==='goods')return{p:WRONGPLAT,why:'goods on passenger platform',sat:50};
@@ -3114,9 +3065,10 @@ function startMaintenance(){
  say((kind==='island'?'Platform maintenance: ':'Track maintenance: ')+name+' will close in '+secs+' seconds. Finish with it soon!','bad',3);
 }
 /* ---------- Perfect-play check ----------
-   Round verification: the game tests the dealt round off screen on a copy of the state with a scripted player (the "witness") that reacts instantly
-   and uses only what a human has (clear a train into a platform or siding, clear it out again). The witness confirms the timetable is viable and
-   establishes reference benchmarks for stars and scoring, and achievable round goals are drawn from the test play.
+   THE PROMISE: every round that is dealt can be played without losing a single point. The game proves it before the round starts: it plays the round
+   once, off screen, on a copy of the state, with a scripted player (the "witness") that reacts instantly and uses only what a human has (clear a train into a platform or siding,
+   clear it out again). If the witness cannot get through with no waiting past patience, no overstay, no train held, no too-close following, no wrong platform or exit,
+   the timetable is dealt again (new early/late trains, new order, new maintenance) until one works. The goals of the round are then chosen only from those the witness met.
    The witness is a witness, not a limit: a human may well do it differently. Difficulty stays; impossibility does not. */
 const REQUIRE_PERFECT=false; // false: a round is dealt once (and test-played once, only to set the star yardsticks); nothing is re-rolled until a clean play exists, and extra live trains are not test-played. true restores the old promise that every round has a perfect play.
 const VERIFY_TRIES=30,VERIFY_MS=500; // up to 48 deals or about a second; it runs while the round briefing is being prepared, and a good deal is usually found in the first few
@@ -3290,54 +3242,16 @@ function dealUnfairRound(){
  S.ovl=0;S.unfair=false;dealFairRound(); // no suitable overload deal: an ordinary round instead
 }
 function dealVerifiedRound(){
- const t0=performance.now();
- if(S.theme&&S.theme.unfair)dealUnfairRound();
- else dealFairRound();
- S.dealMs=Math.round(performance.now()-t0);
- trackWorstDeal(S.dealMs,S.round);
+ if(S.theme&&S.theme.unfair)return dealUnfairRound();
+ dealFairRound();
 }
-function updateIntroGoals(){
- const $=id=>document.getElementById(id);
- const ri=$('rIntro');if(!ri||ri.hidden||!S)return;
- $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
- if(S.goals&&S.goals.length)$('riGoals').innerHTML='<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>';
- if(S.unfair&&$('riKick')&&!$('riKick').textContent.includes('Overload'))$('riKick').textContent+=' · ⚠ Overload';
-}
-let inDeal=false;
-function ensureDeal(){
- if(!S||S.dealReady||inDeal)return;
- inDeal=true;
- try{
-  if(dealTimer){clearTimeout(dealTimer);dealTimer=null;}
-  const run=()=>{
-   try{
-    if(DEMO)rollTimetable();else dealVerifiedRound();
-   }catch(err){
-    console.error('dealVerifiedRound failed, falling back to rollTimetable:',err);
-    try{rollTimetable();}catch(e2){}
-   }
-   if(!DEMO&&!tutOn()&&S.sched)for(const e of S.sched)if(!e.spawned&&e.open&&!e.vip&&!e.emg)spawnEntry(e);
-   S.goals=pickGoals();
-   S.dealReady=true;
-   updateIntroGoals();
-   try{hud();}catch(e){}
-  };
-  if(LEVEL==='daily'&&!DEMO&&typeof dailyDate==='function'){
-   withSeed(hashStr(dailyDate()+'#'+S.round+'#deal'),run);
-  }else{
-   run();
-  }
- }finally{
-  inDeal=false;
- }
-}
-function dealFairRound(){ // deal the traffic, test it, and verify the deal
+function dealFairRound(){ // deal the traffic, test it, deal again until a perfect play exists
  const t0=performance.now(),useClock=LEVEL!=='daily'; // the Daily challenge uses a fixed number of tries, so everyone gets the same timetable
  const budget=VERIFY_MS*((S.theme&&S.theme.qscale>1.5)||S.total>=25?2:1); // a very long round (Long Day, or one of the 25+ train rounds at the end) is slower to test, and gets more time
  let best=null,tries=0,res=null;
  for(let k=0;k<VERIFY_TRIES;k++){
   const used=Math.max(k/VERIFY_TRIES,useClock?(performance.now()-t0)/budget:0);
-  S.calm=used>.9?3:used>.8?2:used>.45?1:0; // normal deals first; then more spaced out; the last ones have no early or late trains at all, so a clean or viable deal is found
+  S.calm=used>.9?3:used>.8?2:used>.45?1:0; // normal deals first; then more spaced out; the last ones have no early or late trains at all, so a perfect play is always found
   rollTimetable();tries++;
   res=perfectCheck();
   if(REQUIRE_PERFECT?res.pen===0:dealOK(res))break; // (REQUIRE_PERFECT off: a deal is good when its test play finished the round and met enough goals, so the goals are always achievable; penalties are allowed)
@@ -3420,7 +3334,7 @@ function update(dt){
   else if(t.state==='set'){t.setT-=dt;if(t.setT<=0){t.state='go';t.v=10}}
   else if(t.state==='go'){
    const dist=t.sStop-t.s;
-   if(t.mode==='lane'&&t.type.nonstop){t.v=Math.min(t.v+vmax*.9*dt,vmax,t.vcap);t.s+=t.v*dt;if(t.s>=t.sStop){t.state='exiting';if(t.sched)t.sched.arrived=true;{const m=matchScore(t,t.lane);t.satLoss+=m.sat;sfx('pass');addScore(m.p,W/2,LY(t.lane.idx)-8,m.why,t,'match');if(t.sched&&t.sched.plat0===t.lane.idx&&!noPlan()&&t.key==='goods'){t.planSat=PLAN_SAT;addScore(LV.planB,W/2,LY(t.lane.idx)-22,'planned platform',t,'plan')}say(t.num+' '+(t.key==='goods'?'Through goods':'Non-stop')+' passed through: '+m.why+' (+'+m.p+').','good')}}}
+   if(t.mode==='lane'&&t.type.nonstop){t.v=Math.min(t.v+vmax*.9*dt,vmax,t.vcap);t.s+=t.v*dt;if(t.s>=t.sStop){t.state='exiting';if(t.sched)t.sched.arrived=true;{const m=matchScore(t,t.lane);t.satLoss+=m.sat;sfx('pass');addScore(m.p,W/2,LY(t.lane.idx)-8,m.why,t,'match');say(t.num+' Non-stop passed through: '+m.why+' (+'+m.p+').','good')}}}
    else{
     t.v=Math.min(t.v+vmax*1.1*dt,Math.max(8,Math.min(vmax,dist*2.2)),t.vcap);t.s+=t.v*dt;
     if(dist<=.6){
@@ -3672,7 +3586,7 @@ function drawCrate(x,y,s,ci,lift){
  ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x-s/2+.6,y-s/2+.6,s-1.2,.9);
 }
 function crateProg(t,k,j){ // how far crate j of wagon k has travelled from where it starts to where it ends up (0 to 1); null when the train is not at a goods platform
- if(t.key!=='goods'||!t.lane||t.lane.kind!=='Goods'||(t.type&&t.type.thruFreight))return null;
+ if(t.key!=='goods'||!t.lane||t.lane.kind!=='Goods')return null;
  if(t.state==='dwell'){const f=1-t.dwellT/(t.dwellMax||t.type.dwell);return Math.max(0,Math.min(1,(f-((k-1)*.07+j*.12))/.22))}
  return (t.state==='ready'||t.state==='exiting'||t.state==='gone')?1:0;
 }
@@ -3689,10 +3603,9 @@ function pileHas(l,i,j){ // is there a crate in this spot of the pile right now?
 function drawPiles(l){for(let i=0;i<GWAG;i++)for(let j=0;j<GCR;j++)if(pileHas(l,i,j)){const q=pilePos(l,i,j);drawCrate(q.x,q.y,5.8,i+j,0)}}
 function drawGoodsFx(){ // crates in the air
  for(const t of S.trains){
-  if(t.state!=='dwell'||t.key!=='goods'||!t.lane||t.lane.kind!=='Goods'||(t.type&&t.type.thruFreight))continue;
+  if(t.state!=='dwell'||t.key!=='goods'||!t.lane||t.lane.kind!=='Goods')continue;
   const load=t.gmode==='load';
-  const wagN=Math.min(GWAG,(t.type.cars||8)-1);
-  for(let k=1;k<=wagN;k++)for(let j=0;j<GCR;j++){
+  for(let k=1;k<=GWAG;k++)for(let j=0;j<GCR;j++){
    const p=crateProg(t,k,j);if(!(p>0&&p<1))continue;
    const w=wellPos(t,k,j),q=pilePos(t.lane,wagonSlot(t,k),j),a=load?q:w,b=load?w:q,e=p*p*(3-2*p),s0=Math.sin(Math.PI*p);
    drawCrate(a.x+(b.x-a.x)*e,a.y+(b.y-a.y)*e,5.6*(1+.3*s0),k+j,s0*11);
@@ -3947,10 +3860,10 @@ function angerOf(t){
 }
 const moodLevel=a=>a<=0?0:a<.34?1:a<.67?2:3; // 1 = some are impatient, 2 = a good part is angry (the carriages glow red), 3 = most are furious
 function moodOf(t){return moodLevel(angerOf(t))}
-function crowdSound(){ // tells the sound code how angry the passengers are: begins grumbling only when carriages turn red (mood >= 2, anger >= .34)
+function crowdSound(){ // tells the sound code how angry the passengers are: begins grumbling when delays mount, louder and busier with more angry trains
  if(!window.__audio||!window.__audio.crowd)return;
  let s=0;
- if(S&&!S.over&&!paused&&!DEMO&&!tutOn())for(const t of S.trains){const a=angerOf(t);if(a>=.34)s+=(a-.34)/.66}
+ if(S&&!S.over&&!paused&&!DEMO&&!tutOn())for(const t of S.trains){const a=angerOf(t);if(a>.12)s+=(a-.12)/.88}
  window.__audio.crowd(Math.min(1,s));
  checkQueueHorn();
 }
@@ -4468,7 +4381,7 @@ function draw(){
    const why=checkExit(t),ly=LY(t.lane.idx),es=other(t.side),need=exitChoice(t);
    const lie=need&&ffLie(t),shownKey=lie?(t.dest==='branch'?'main':'branch'):t.dest; // (False Flag: the glow and the flash name the other line)
    if(need&&(GUIDE||ffOn())){ // Exit guidance: the line this train is bound for glows, with its name
-    const gp=exitLineAbs(t,shownKey),a=.3+.45*pulse();
+    const gp=exitLineAbs(t,shownKey),a=.3+.45*pulse(),fork=exitLineAbs(t,'branch')[1];
     ctx.save();ctx.strokeStyle='rgba(255,194,61,'+a+')';ctx.lineWidth=12;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(gp[0][0],gp[0][1]);for(let j=1;j<gp.length;j++)ctx.lineTo(gp[j][0],gp[j][1]);ctx.stroke();
     ctx.restore(); // no text tag: the flashing signal and the train's own label already say where it goes
    }
@@ -4593,6 +4506,7 @@ function drawStormWeather(){
  }
  ctx.stroke();
 }
+function updatePis(){}
 /* ---------- timetable boards ---------- */
 const boardCache={W:'',E:''};
 /* tier 0: the full tags; tier 1: compact tags (→Br, Ent, +12 / −7), used whenever a row does not fit its column; tier 2: compact tags and short train names; tier 3: also without the arrow. updateBoards picks the lowest tier in which no row is cut off. */
@@ -4607,7 +4521,6 @@ function boardHtml(end,tier,maxRows){
  const pt=e=>{if(ffOn())return '<u>?</u>'/* False Flag: no plan is shown on the boards */;if(!e||e.plat==null||!S.lanes[e.plat])return '';return '<u'+(e.chg?' class="chg"':'')+'>'+pn(S.lanes[e.plat].name)+'</u>'};
  const compact=document.body.classList.contains('bcompact'),nRows=maxRows||(compact?4:5);
  const tc=compact||tier>=1,lab=k=>tier>=2?({nonstop:'N-stop',express:'Exp',local:'Local',goods:'Goods'}[k]||TT[k].label):TT[k].label,ltdL=tier>=2?'Ltd':'Limited';
- const gLab=pass=>pass?(tier>=2?'Thru':'Thru Goods'):lab('goods');
  const dtag=d=>d==='branch'?(tc?' <em>→Br</em>':' <em>→ Branch</em>'):'';
  const etag=en=>en?(tc?' <em>Ent</em>':' <em>Entry</em>'):''; // a train that arrives on a dedicated entry
  const dv=d=>d>=2?' <em class="late">'+(tc?'+'+d:'late '+d+'s')+'</em>':d<=-2?' <em class="early">'+(tc?'−'+(-d):'early '+(-d)+'s')+'</em>':'';
@@ -4615,9 +4528,7 @@ function boardHtml(end,tier,maxRows){
  const items=[]; // [sort key, row html, is the selected train]
  const add=(key,k,arrow,txt,plat,time,cls,t,v,ltd,emg)=>items.push([key,row(k,(tier>=3?'':'<s>'+arrow+'</s>')+txt,plat,time,cls,t&&t===selT,(emg||(t&&t.emg))?EMG_COL:(v||(t&&t.vip))?VIP_COL:((t&&t.type.ltd)||ltd)?limType().col:null),!!t&&t===selT]);
  for(const t of S.trains){
-  const isPass=t.key==='goods'&&t.type&&t.type.thruFreight;
-  const tName=t.type.ltd?ltdL:(isPass?gLab(true):lab(t.key));
-  const lbl=(t.emg?'🚨 ':t.vip?'★ ':'')+tName+dtag(t.dest)+etag(t.viaEntry)+dv(t.dev);
+  const lbl=(t.emg?'🚨 ':t.vip?'★ ':'')+(t.type.ltd?ltdL:lab(t.key))+dtag(t.dest)+etag(t.viaEntry)+dv(t.dev);
   if(t.side===end&&['arriving','outer','loop','set','go'].includes(t.state)){
    if(t.state==='outer')add(-2,t.key,'▸',lbl,pt(t.sched),'wait','now',t);
    else if(t.state==='arriving')add(-1.5,t.key,'▸',lbl,pt(t.sched),'now','now',t);
@@ -4628,14 +4539,12 @@ function boardHtml(end,tier,maxRows){
    const pl='<u>'+pn(t.lane?t.lane.name:'')+'</u>';
    if(t.state==='ready')add(-3,t.key,'◂',lbl,pl,'READY','now',t);
    else if(t.state==='dwell')add(t.dwellT,t.key,'◂',lbl,pl,Math.ceil(t.dwellT)+'s','',t);
-   else if(t.type.nonstop&&t.state==='go')add(2,t.key,'◂',tName,t.lane&&t.lane.thru?'<u>THRU</u>':pl,'passing','',t);
+   else if(t.type.nonstop&&t.state==='go')add(2,t.key,'◂',lab(t.key),'<u>THRU</u>','passing','',t);
   }
  }
- if(S&&S.sched)for(const e of S.sched){ // trains not yet in: due at this end
+ for(const e of S.sched){ // trains not yet in: due at this end
   if(e.spawned||e.side!==end)continue;const eta=e.t-S.t;
-  const isPass=e.key==='goods'&&!!e.pass;
-  const tName=e.ltd?ltdL:(isPass?gLab(true):lab(e.key));
-  add(eta<=0?-2.5:eta,e.key,'▸',(e.emg?'🚨 ':e.vip?'★ ':'')+tName+dtag(e.dest)+etag(e.entry&&entryOn(e.side))+dv(e.dev),pt(e),eta<=0?'held':Math.ceil(eta)+'s',eta<=0?'now':'',null,e.vip,e.ltd,e.emg);
+  add(eta<=0?-2.5:eta,e.key,'▸',(e.emg?'🚨 ':e.vip?'★ ':'')+(e.ltd?ltdL:lab(e.key))+dtag(e.dest)+etag(e.entry&&entryOn(e.side))+dv(e.dev),pt(e),eta<=0?'held':Math.ceil(eta)+'s',eta<=0?'now':'',null,e.vip,e.ltd,e.emg);
  }
  items.sort((a,b)=>a[0]-b[0]);
  let shown=items.slice(0,nRows);
@@ -4671,7 +4580,6 @@ function boardSigTop(end,el){ // the top (screen y) of the outer signal at this 
  for(const id of ['boardW','boardE']){const el=document.getElementById(id);if(el)el.addEventListener('click',e=>{if(!e.target.closest('.bh'))return;e.stopPropagation();const on=root.classList.toggle('bmin');try{localStorage.setItem('sm_bmin',on?'1':'0')}catch(x){}boardCache.W=boardCache.E='';Msg.invalidate()})}
 }
 function hud(){
- if(S&&!S.dealReady&&!DEMO&&!tutOn())return;
  updateBoards();emgHud();Msg.tick();
  scoreTick(0);
  document.getElementById('sSat').textContent=Math.round(satNow())+'%';
@@ -4694,7 +4602,7 @@ function scoreTick(rdt){
  const txt=String(Math.round(dispScore));if(el.textContent!==txt)el.textContent=txt;
 }
 let hazeOn=false; // whether the paused-game haze is currently applied (frame() toggles body.hazy when this changes)
-let last=performance.now(),lastDraw=0,lastFrame=0,nextDraw=0,hudT=0,DEVAUTO=false; // DEVAUTO (developer mode only): the scripted player plays the live round
+let last=performance.now(),lastDraw=0,lastFrame=0,hudT=0,DEVAUTO=false; // DEVAUTO (developer mode only): the scripted player plays the live round
 /* ---------- Three.js WebGL Real-3D Engine Subsystem ---------- */
 let scene3d, camera3d, renderer3d, train3dGroup, track3dGroup, station3dGroup;
 const trainMeshMap = new Map();
@@ -4745,6 +4653,37 @@ function build3DStaticEnvironment(){
  }catch(e){}
 }
 
+function build3DPlatforms(){
+ try{
+  if(station3dGroup.children.length>0)return;
+  for(const d of ISLANDS){
+   const a=S.lanes[d.top],b=S.lanes[d.bottom];
+   if(!a||!b||(!a.enabled&&!b.enabled))continue;
+   const top=LY(a.idx)+11,bot=LY(b.idx)-11,h=bot-top,x0=a.x0+6,w=a.len-12;
+   const cX=(x0+w/2)-W/2,cZ=(top+h/2)-H/2;
+   const platGeo=new THREE.BoxGeometry(w,6,h);
+   const platMat=new THREE.MeshStandardMaterial({color:0x2a6272,roughness:0.7,metalness:0.2,transparent:true,opacity:0.6});
+   const platMesh=new THREE.Mesh(platGeo,platMat);
+   platMesh.position.set(cX,3,cZ);
+   station3dGroup.add(platMesh);
+  }
+ }catch(e){}
+}
+
+function build3DRails(){
+ try{
+  if(track3dGroup.children.length>0)return;
+  for(const l of S.lanes){
+   if(!l||!l.enabled)continue;
+   const cZ=LY(l.idx)-H/2;
+   const railGeo=new THREE.BoxGeometry(W-100,2,1.2);
+   const railMat=new THREE.MeshStandardMaterial({color:0xc3e4ec,metalness:0.8,roughness:0.2,transparent:true,opacity:0.7});
+   const rail1=new THREE.Mesh(railGeo,railMat);rail1.position.set(0,2,cZ-6);track3dGroup.add(rail1);
+   const rail2=new THREE.Mesh(railGeo,railMat);rail2.position.set(0,2,cZ+6);track3dGroup.add(rail2);
+  }
+ }catch(e){}
+}
+
 function update3DTrains(){
  if(!train3dGroup||!S||!S.trains)return;
  try{
@@ -4786,48 +4725,36 @@ function create3DCarriageMesh(t,carIdx){
 }
 
 function frame(now){
- try{
-  const tFrameStart=performance.now();
-  const elapsed=now-(lastFrame||0);
-  // 60 FPS cap: steady pacing on 60Hz, 90Hz, 120Hz and 144Hz displays
-  const throttle=!paused&&!introOpen&&!emgOpen&&overlaysClear();
-  if(throttle&&nextDraw&&now<nextDraw-1){
-   return;
-  }
-  if(!throttle||!nextDraw||now-nextDraw>16.67){
-   nextDraw=now+16.67;
-  }else{
-   nextDraw+=16.67;
-  }
-  lastFrame=now;
-  const dealPending=S&&!S.dealReady&&!DEMO&&!tutOn();
-  if(ENABLE_3D){
-   if(!renderer3d)init3DEngine();
-   try{if(!dealPending)update3DTrains()}catch(e){}
-  }
-  let dt=Math.min(.05,(now-last)/1000);last=now;
-  if(!dealPending)scoreTick(dt);
-  if(window.__tutActive===true&&S.round===1&&!DEMO&&(S.introPending||introOpen)){S.introPending=false;if(introOpen){introOpen=false;document.getElementById('rIntro').hidden=true}} // a new player goes straight into the interactive tutorial: no briefing screen first
-  if(S&&S.introPending&&!introOpen&&!DEMO&&overlaysClear())showIntro();
-  if(!dealPending&&!paused&&!introOpen&&!emgOpen){const sp=speed*(S.fast||1);dt*=sp*LV.speed;const n=Math.max(sp>1?2:1,Math.ceil(sp));for(let k=0;k<n;k++){if(DEVAUTO&&!S.over)witnessAct();update(dt/n)}}
-  // Paused: the game area (the track picture and the timetable boards) goes hazy, so nobody can study the station and plan ahead while the clock is stopped. The top bar, the round chips and the buttons stay sharp.
-  {const want=paused&&!DEMO&&!S.over&&!introOpen&&overlaysClear();if(want!==hazeOn){hazeOn=want;document.body.classList.toggle('hazy',want)}}
-  // While the game is paused, or the briefing or another full-screen panel is open, nothing moves: redraw only about 15 times a second (enough for the pulsing highlights). requestAnimationFrame keeps running, so resuming is instant.
-  const welEl=document.getElementById('welcome'),isWel=welEl&&!welEl.hidden;
-  if(!isWel&&!dealPending){
-   if(paused||introOpen||emgOpen||!overlaysClear()){if(!lastDraw||now-lastDraw>=66){draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}}else{draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}
-  }
-  if(!dealPending){hudT-=dt;if(hudT<=0){hudT=.1;hud();crowdSound()}}
-  const renderCost=performance.now()-tFrameStart;
-  if(!paused&&!introOpen&&!emgOpen&&overlaysClear()&&elapsed<100&&!dealPending){
-   perfRenderMs+=renderCost;
-   perfFrames++;
-  }
- }catch(err){
-  if(!frameErrLogged){frameErrLogged=true;console.error('frame error:',err)}
- }finally{
+ const tFrameStart=performance.now();
+ const elapsed=now-(lastFrame||0);
+ // 60 FPS cap: prevents GPU/CPU overheating on 90Hz/120Hz displays
+ if(elapsed<15.5&&!paused&&!introOpen&&!emgOpen&&overlaysClear()){
   requestAnimationFrame(frame);
+  return;
  }
+ lastFrame=now;
+ if(ENABLE_3D){
+  if(!renderer3d)init3DEngine();
+  try{update3DTrains()}catch(e){}
+ }
+ let dt=Math.min(.05,(now-last)/1000);last=now;scoreTick(dt);
+ if(window.__tutActive===true&&S.round===1&&!DEMO&&(S.introPending||introOpen)){S.introPending=false;if(introOpen){introOpen=false;document.getElementById('rIntro').hidden=true}} // a new player goes straight into the interactive tutorial: no briefing screen first
+ if(S.introPending&&!introOpen&&!DEMO&&overlaysClear())showIntro();
+ if(!paused&&!introOpen&&!emgOpen){const sp=speed*(S.fast||1);dt*=sp*LV.speed;const n=Math.max(sp>1?2:1,Math.ceil(sp));for(let k=0;k<n;k++){if(DEVAUTO&&!S.over)witnessAct();update(dt/n)}}
+ // Paused: the game area (the track picture and the timetable boards) goes hazy, so nobody can study the station and plan ahead while the clock is stopped. The top bar, the round chips and the buttons stay sharp.
+ {const want=paused&&!DEMO&&!S.over&&!introOpen&&overlaysClear();if(want!==hazeOn){hazeOn=want;document.body.classList.toggle('hazy',want)}}
+ // While the game is paused, or the briefing or another full-screen panel is open, nothing moves: redraw only about 15 times a second (enough for the pulsing highlights). requestAnimationFrame keeps running, so resuming is instant.
+ const welEl=document.getElementById('welcome'),isWel=welEl&&!welEl.hidden;
+ if(!isWel){
+  if(paused||introOpen||emgOpen||!overlaysClear()){if(!lastDraw||now-lastDraw>=66){draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}}else{draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}
+ }
+ hudT-=dt;if(hudT<=0){hudT=.1;hud();crowdSound()}
+ const renderCost=performance.now()-tFrameStart;
+ if(!paused&&!introOpen&&!emgOpen&&overlaysClear()&&elapsed<100){
+  perfRenderMs+=renderCost;
+  perfFrames++;
+ }
+ requestAnimationFrame(frame);
 }
 let pxUnit=1; // canvas units per screen pixel; lets tap areas stay finger-sized at any zoom or screen size
 function pos(e){const r=cv.getBoundingClientRect();pxUnit=W/r.width;return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
@@ -4974,12 +4901,7 @@ function initDev(){
   window.__noLive=chk('dvNoLive');window.__noEntry=chk('dvNoEntry');
   const w=$('welcome');if(w)w.hidden=true;for(const id of ['roundEnd','review','rIntro','finale','help'])if($(id))$(id).hidden=true;
   introOpen=false;reset(r,0);S.hiT=0; // (no "new" highlights after a jump)
-  if(chk('dvSkip')){
-   if(dealTimer){clearTimeout(dealTimer);dealTimer=null;}
-   S.introPending=false;introOpen=false;
-   const ri=$('rIntro');if(ri)ri.hidden=true;
-   ensureDeal();
-  }
+  if(chk('dvSkip')){S.introPending=false;introOpen=false}
   const pb=$('pause');if(pb&&pb.textContent==='Play')pb.click();
   speed=+val('dvSpeed')||1;if(window.__smFit)window.__smFit(false);
   $('dvRound').value=String(r);
@@ -5002,13 +4924,13 @@ function initDev(){
  $('dvWel').onclick=()=>{closeAll();const w=$('welcome');if(w)w.hidden=false};
  setInterval(()=>{
   const th=S.theme,info=$('dvInfo');if(!info||$('dvBody').hidden)return;
-  const n=a=>(S.sched||[]).filter(a).length;
+  const n=a=>S.sched.filter(a).length;
   info.textContent=['Round '+S.round+' · '+(th?th.icon+' '+th.name:'(no theme)')+' · '+stationOf(S.round).name+' (tier '+tierOf()+')','Level '+LEVEL+' · grade '+S.stage.id+' '+S.stage.name+(S.stage.entries?' · entries '+S.stage.entries.join(''):''),
    'trains '+S.done+'/'+S.total+' · time '+S.t.toFixed(0)+' s · score '+Math.round(S.score-S.roundStart)+' · sat '+Math.round(satNow())+'% eff '+Math.round(effNow())+'%',
-   'perfect-play check: '+(S.verified?'VERIFIED':'not verified')+' · tries '+(S.verTries||0)+(S.dealMs!==undefined?' · '+S.dealMs+' ms':'')+(worstDealMs>0?' (worst: '+worstDealMs+' ms R'+worstDealRound+')':'')+' · calm '+(S.calmUsed||0)+(S.unfair?' · OVERLOAD (best play loses '+Math.round(S.refPen)+', limit '+S.lossLimit+')':''),
+   'perfect-play check: '+(S.verified?'VERIFIED':'not verified')+' · tries '+(S.verTries||0)+' · calm '+(S.calmUsed||0)+(S.unfair?' · OVERLOAD (best play loses '+Math.round(S.refPen)+', limit '+S.lossLimit+')':''),
    'reference: '+(S.refAvg?Math.round(S.refAvg)+' pts/train, sat '+Math.round(S.refSat||0)+'%, eff '+Math.round(S.refEff||0)+'%':'-'),
    'goals: '+(S.goals||[]).join(', ')+'  (achievable: '+(S.achievable?S.achievable.join(', '):'-')+')',
-   'timetable: '+(S.sched?S.sched.length:0)+' trains · entry '+n(e=>e.entry)+' · limited '+n(e=>e.ltd)+' · VIP '+n(e=>e.vip)+' · branch '+n(e=>e.dest==='branch')+' · late/early '+n(e=>Math.abs(e.dev)>=2),
+   'timetable: '+S.sched.length+' trains · entry '+n(e=>e.entry)+' · limited '+n(e=>e.ltd)+' · VIP '+n(e=>e.vip)+' · branch '+n(e=>e.dest==='branch')+' · late/early '+n(e=>Math.abs(e.dev)>=2),
    'flags: fast '+(S.fast||1)+' · act '+actNow()+' · blackout '+blackoutOn()+' · false flag '+ffOn()+' · live extras '+(S.allowLive?S.liveN||0:'off'),
    'paused '+paused+' · autoplay '+DEVAUTO+' · speed '+speed+'x'].join('\n');
  },400);
@@ -5049,8 +4971,6 @@ window.__sm={msg:Msg,townSvg,laneBox,tailPast,showLeaderboard,challenge:()=>CHAL
   },gate:()=>gated()?gateGet():0,openReview:(ch,from)=>openReview(ch||gateGet(),from||'load'),stationName:r=>stationOf(r).name,get H(){return H},get Y0(){return Y0},adaptCanvas,tapY,other,bodyPos:t=>at(t.path,t.s-CAR/2),
  demoStart(r,type){window.__demoType=type||null;demoPrev=LEVEL;applyLevel('normal',true);DEMO=true;reset(r||1,0)}, // the demo always runs on Normal
  demoEnd(){window.__demoType=null;DEMO=false;if(demoPrev)applyLevel(demoPrev,true);demoPrev=null;const pg=loadProgress();if(pg)reset(pg.round,pg.score);else reset()},
- isRoundRunning:()=>!!(S&&!S.over&&!DEMO&&!introOpen&&S.t>0),
- pauseGame:()=>{if(!paused){const pb=document.getElementById('pause');if(pb)pb.click()}},
  level:()=>LEVEL,
  setLevel(id){if(!LEVELS[id])return;applyLevel(id);if(id==='daily')dailyRefresh();const pg=loadProgress();if(pg)reset(pg.round,pg.score);else reset(roundList()[0],0)},
  levels(){return Object.keys(LEVELS).map(id=>{const g=(b)=>{try{return localStorage.getItem(Kof(b,id))}catch(e){return null}};let fin=null;try{fin=JSON.parse(g('sm_final')||'null')}catch(e){}const r=parseInt(g('sm_round'),10);let stale=false;if(id==='daily'){try{stale=(localStorage.getItem('sm_daily_date')||'')!==todayStr()}catch(e){}}if(stale)fin=null;return{id,name:LEVELS[id].name,stars:LEVELS[id].stars,round:(!stale&&r>=1)?Math.min(r,MAX_ROUND):0,score:Math.round(parseFloat(g('sm_score'))||0),fin,best:parseInt(g('sm_best'),10)||0}})},
@@ -5062,7 +4982,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
 <script>
 /* Size the track: zoom 1 fits it entirely in view; higher zooms make it bigger and the stage scrolls (drag to pan). */
 (function(){
- const stage=document.querySelector('.stage'),sc=document.getElementById('scroller'),cv=document.getElementById('cv'),zb=document.getElementById('zoom');
+ const stage=document.querySelector('.stage'),sc=document.getElementById('scroller'),cv=document.getElementById('cv'),zb=document.getElementById('zoom'),fitBtn=document.getElementById('fitScreen'),exitBtn=document.getElementById('exitClean');
  const LEVELS=[1,1.25,1.5,2]; // 1.25x is the phone default: the compact station then fits the view with room around it
  // Large screens (PC) start with the whole track in view; phones start zoomed in.
  let zi=Math.max(screen.width,screen.height)>=1100?0:1;try{const s=parseInt(localStorage.getItem('sm_zoom2'),10);if(s>=0&&s<LEVELS.length)zi=s}catch(e){}
@@ -5174,7 +5094,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
  document.getElementById('wLb').addEventListener('click',()=>window.__sm.showLeaderboard(window.__sm.level()));
  document.getElementById('wPlay').addEventListener('click',startGame);
  document.getElementById('wInfo').addEventListener('click',open);
- if(!(location.protocol==='file:'&&/[?&]dev=1(&|$)/.test(location.search)))showWelcome();
+ showWelcome();
  window.__smWelcome=showWelcome;
 
  /* PC extras: full-screen button (hidden inside the Android app, which is already full screen) and keyboard shortcuts. */
@@ -5862,16 +5782,6 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
    dispatch: 'Terminating Shuttles: Local EMU/MEMU commuter train pulls into dead-end Bay Track 1A, terminates, reverses cabs, and departs back without blocking through-lines.',
    gameplay: 'Reversing shuttle mechanics: Short suburban trains turn around inside bay tracks, keeping mainline platforms clear for heavy 24-coach expresses.',
    cycle: 12
-  },
-  {
-   id: 'prototypical',
-   title: '5. Real-World Station: Side PF 1 + Island PF 2 & 3',
-   tag: 'PROTOTYPICAL RAILWAY LAYOUT · SIDE PF 1 + ISLAND PF 2 & 3 EVOLUTION',
-   blueprint: 'Prototypical Railway Station Layout (Side Platform 1 adjoining Concourse + Island Platform for PF 2 & 3)',
-   platforms: 'Platform 1 (Side Platform flush against Station Concourse) + Island Platform (PF 2 top face, PF 3 bottom face) + Foot Overbridge (FOB) + Center Through Main + Freight Yard Goods Line.',
-   dispatch: 'Natural Station Evolution: In Rounds 1–3, Local stops at Side PF 1 (direct street access) and Express halts at Island PF 2. PF 3 is under construction across the island plinth. In Round 5, PF 3 opens on the opposite face of Island 1, and in Round 7 Through Lines open for 130 km/h non-stop expresses.',
-   gameplay: 'Solves the "floating island" dilemma: Platform 1 sits anchored to the station building, while Island 1 naturally expands from 1 active face (Round 1–3) to 2 active faces (Round 5), preserving full platform contention while creating real-world spatial authenticity.',
-   cycle: 15
   }
  ];
 
@@ -6322,140 +6232,6 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
   drawMiniTrain(ctx, tx2, 130, 0, 4, '#ff3d5f', 'Through Superfast Express (Clear Way)', false);
  }
 
- function renderSideAndIsland(ctx, w, h, t){
-  // 1. Tracks
-  // Track 1: Platform 1 Local line (Side Platform)
-  drawTrack(ctx, 0, 70, 960, 70);
-  // Track 2: Platform 2 Mainline Express (Island Top Face)
-  drawTrack(ctx, 0, 122, 960, 122);
-  // Track 3: Platform 3 Flexible loop (Island Bottom Face - Rd 5+)
-  drawTrack(ctx, 0, 186, 960, 186);
-  // Track 4: Center Through Mainline (Rd 7+)
-  drawTrack(ctx, 0, 230, 960, 230);
-  // Track 5: Freight Line (Rd 4+)
-  drawTrack(ctx, 0, 276, 960, 276);
-
-  // Turnout crossovers between tracks
-  drawCurveTrack(ctx, 110, 70, 150, 122, 190, 122);
-  drawCurveTrack(ctx, 770, 122, 810, 70, 850, 70);
-
-  // 2. Station Concourse & Platform 1 (Side Platform)
-  drawStationBuilding(ctx, 300, 6, 360, 28, 'MAIN PASSENGER TERMINAL CONCOURSE');
-  drawPlatform(ctx, 180, 34, 600, 26, 'SIDE PLATFORM · DIRECT STREET ACCESS', 'PF 1', false);
-
-  // 3. Central Island Platform (PF 2 & PF 3)
-  const isRd5Phase = (t >= 7.5);
-  // Island plinth between Track 2 (y=122) and Track 3 (y=186)
-  drawPlatform(ctx, 220, 132, 520, 44, 'CENTRAL ISLAND PLATFORM', 'ISLAND 1', false);
-
-  // Label faces on the island
-  ctx.fillStyle = '#ffbe30';
-  ctx.font = 'bold 9px "Chakra Petch", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('▲ PF 2 (MAIN / EXPRESS) · TOP FACE', 235, 145);
-
-  if (isRd5Phase) {
-   ctx.fillStyle = '#2cf5a0';
-   ctx.fillText('▼ PF 3 (FLEXIBLE LOCAL/EXPRESS) · COMMISSIONED IN RD 5', 235, 168);
-  } else {
-   ctx.fillStyle = '#ff3d5f';
-   ctx.fillText('▼ PF 3 (UNDER CONSTRUCTION · OPENS ROUND 5)', 235, 168);
-   // Caution hatching across PF 3 track
-   ctx.strokeStyle = 'rgba(255,190,48,0.25)';
-   ctx.lineWidth = 2;
-   for (let hx = 220; hx <= 740; hx += 16) {
-    ctx.beginPath(); ctx.moveTo(hx, 180); ctx.lineTo(hx + 12, 192); ctx.stroke();
-   }
-  }
-
-  // Foot Overbridge (FOB) connecting Concourse/PF 1 to Island 1
-  drawFOB(ctx, 480, 34, 154);
-
-  // Through line banner
-  ctx.fillStyle = 'rgba(255,190,48,0.2)';
-  ctx.font = 'italic 9.5px "Chakra Petch", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('⚡ CENTER THROUGH MAINLINE (130 KM/H SPEED CLEARANCE · ROUND 7+) ⚡', 480, 223);
-
-  // Goods Depot Platform
-  drawPlatform(ctx, 300, 288, 360, 22, 'FREIGHT HANDLING YARD', 'GOODS LINE', false);
-  drawStationBuilding(ctx, 670, 284, 80, 28, 'GOODS SHED');
-
-  // Signals
-  const localClear = (t >= 6.5);
-  const expressClear = (t >= 7.5);
-  drawSignal(ctx, 770, 62, localClear ? 'green' : 'red');
-  drawSignal(ctx, 210, 114, expressClear ? 'green' : 'red');
-  drawSignal(ctx, 750, 178, isRd5Phase ? 'green' : 'red');
-  drawSignal(ctx, 800, 222, 'green');
-  drawSignal(ctx, 750, 268, 'green');
-
-  // Phase indicator badge
-  ctx.fillStyle = isRd5Phase ? 'rgba(44,245,160,0.15)' : 'rgba(255,190,48,0.15)';
-  ctx.strokeStyle = isRd5Phase ? '#2cf5a0' : '#ffbe30';
-  ctx.lineWidth = 1;
-  ctx.fillRect(20, 275, 240, 36);
-  ctx.strokeRect(20, 275, 240, 36);
-  ctx.fillStyle = isRd5Phase ? '#2cf5a0' : '#ffbe30';
-  ctx.font = 'bold 10px "Chakra Petch", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(isRd5Phase ? 'PHASE: ROUND 5+ (EXPANDED)' : 'PHASE: ROUNDS 1–3 (HALT)', 30, 290);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '9px "Chakra Petch", sans-serif';
-  ctx.fillText(isRd5Phase ? 'PF 3 in service · Full 3-platform capacity' : 'PF 1 & PF 2 in service · PF 3 under construction', 30, 303);
-
-  // Train 1: Local EMU (Green) on Track 1 (PF 1 Side)
-  let txA = 0;
-  if (t < 2.5) {
-   txA = -60 + (t / 2.5) * 440;
-  } else if (t < 6.5) {
-   txA = 380;
-  } else {
-   txA = 380 + ((t - 6.5) / 4.0) * 650;
-  }
-  const statusA = (t >= 2.5 && t < 6.5) ? 'Local 102: Boarding at Side PF 1 (Direct Street Access)' : 'Local 102';
-  drawMiniTrain(ctx, txA, 70, 0, 3, '#1cf090', statusA, false);
-
-  // Train 2: Express (Cyan) on Track 2 (PF 2 Island Top Face)
-  let txB = 0;
-  if (t < 3.2) {
-   txB = 1020 - (t / 3.2) * 580;
-  } else if (t < 7.5) {
-   txB = 440;
-  } else {
-   txB = 440 - ((t - 7.5) / 4.0) * 550;
-  }
-  const statusB = (t >= 3.2 && t < 7.5) ? 'Express 204: Island PF 2 (Passengers via FOB)' : 'Express 204';
-  drawMiniTrain(ctx, txB, 122, Math.PI, 4, '#3dbcff', statusB, false);
-
-  // Train 3: Flexible Train (Purple) on Track 3 (PF 3 Island Bottom Face)
-  if (isRd5Phase) {
-   const tSub = t - 7.5;
-   let txC = 0;
-   if (tSub < 2.5) {
-    txC = -60 + (tSub / 2.5) * 420;
-   } else if (tSub < 5.5) {
-    txC = 360;
-   } else {
-    txC = 360 + ((tSub - 5.5) / 2.0) * 650;
-   }
-   const statusC = (tSub >= 2.5 && tSub < 5.5) ? 'Flex 306: Boarding at Island PF 3' : 'Flex 306';
-   drawMiniTrain(ctx, txC, 186, 0, 3, '#b38cff', statusC, false);
-  }
-
-  // Train 4: Non-Stop Express (Red) on Through Mainline
-  if (t >= 4.0 && t < 8.5) {
-   const frac = (t - 4.0) / 4.5;
-   const txD = -100 + frac * 1160;
-   drawMiniTrain(ctx, txD, 230, 0, 5, '#ff3d5f', 'Rajdhani Non-Stop: 130 km/h Center Main', false);
-  }
-
-  // Train 5: Container Freight (Brown) on Goods Line
-  const fracF = ((t + 1.5) % 15) / 15;
-  const txF = 1060 - fracF * 1180;
-  drawMiniTrain(ctx, txF, 276, Math.PI, 5, '#c08b5c', 'Freight 902: 8-Wagon Container Freight', false);
- }
-
  function animLoop(now){
   if (!modal || modal.hidden) return;
   if (!lastTimestamp) lastTimestamp = now;
@@ -6486,7 +6262,6 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
    else if (currentTab === 1) renderExpress(animCtx, w, h, t);
    else if (currentTab === 2) renderJunction(animCtx, w, h, t);
    else if (currentTab === 3) renderBay(animCtx, w, h, t);
-   else if (currentTab === 4) renderSideAndIsland(animCtx, w, h, t);
 
    animCtx.fillStyle = 'rgba(255,190,48,0.9)';
    animCtx.font = 'bold 11px "Chakra Petch", sans-serif';
@@ -6537,14 +6312,6 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
  if (topLayoutsBtn) topLayoutsBtn.addEventListener('click', openShowcase);
  if (menuLayoutsBtn) menuLayoutsBtn.addEventListener('click', openShowcase);
  if (wLayoutsBtn) wLayoutsBtn.addEventListener('click', openShowcase);
-
- const qLayout = new URLSearchParams(location.search).get('layout');
- if (qLayout !== null) {
-  setTimeout(() => {
-   openShowcase();
-   setTab(parseInt(qLayout, 10) || 0);
-  }, 100);
- }
 
  window.__openLayoutShowcase = openShowcase;
 })();

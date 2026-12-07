@@ -2162,7 +2162,9 @@ function planLane(e,exclude){
  const T=TT[e.key];
  if(T.nonstop){const l=S.lanes.find(l=>l.thru&&l.enabled&&l.dirOnly===e.side);return l?l.idx:null}
  const entL=e.entry&&entryOn(e.side)?sidingLanes(e.side,entryK(e.side)):null; // a train that arrives on a dedicated entry can only be planned onto the platforms it leads to
- const cands=S.lanes.filter(l=>l.enabled&&!l.thru&&!(exclude&&exclude.includes(l.idx))&&isRightLane({type:T,key:e.key},l)&&(!entL||entL.includes(l)));
+ const allCands=S.lanes.filter(l=>l.enabled&&!l.thru&&!(exclude&&exclude.includes(l.idx))&&isRightLane({type:T,key:e.key},l)&&(!entL||entL.includes(l)));
+ const openCands=allCands.filter(l=>!l.closed&&!(l.warnT>0&&l.warnT<NOENTRY));
+ const cands=openCands.length?openCands:allCands;
  let best=null,bc=1e9;
  for(const l of cands){
   let cost=l.ok.length*.1+hardConflicts(l,e)*1000;
@@ -3961,6 +3963,7 @@ function checkQueueHorn(){
 function moodWhy(t){
  if(t.state==='outer'||t.state==='loop')return 'kept waiting at the signal';
  if(t.state==='ready')return 'kept at the platform';
+ if(t.lane&&t.lane.kind==='Goods'&&t.key!=='goods')return 'on the goods line';
  if(t.dev>=2)return 'running '+Math.round(t.dev)+' s late';
  return 'delays';
 }
@@ -4407,13 +4410,14 @@ function draw(){
  if(t){
   if(t.sched&&t.sched.plat!=null&&!bkTheme()&&(t.state==='arriving'||t.state==='outer'||t.state==='loop')){ // an incoming train is selected: its planned platform is outlined (dashed amber, pulsing)
    const pl=ffLie(t)?ffWrongLane(t):S.lanes[t.sched.plat]; // (False Flag: the outline lies)
-   if(pl&&pl.enabled){const bx=laneBox(pl);ctx.save();ctx.fillStyle='rgba(255,194,61,'+(.09+.08*pulse())+')';ctx.fillRect(LW-6,bx[0],LE-LW+12,bx[1]-bx[0]);ctx.strokeStyle='rgba(255,194,61,'+(.45+.4*pulse())+')';ctx.lineWidth=3;ctx.setLineDash([12,7]);ctx.strokeRect(LW-6,bx[0],LE-LW+12,bx[1]-bx[0]);ctx.restore()}
+   if(pl&&pl.enabled&&(ffLie(t)||(!pl.closed&&!(pl.warnT>0&&pl.warnT<NOENTRY)))&&(t.state!=='loop'||sidingLanes(t.side,t.loopK).includes(pl))){const bx=laneBox(pl);ctx.save();ctx.fillStyle='rgba(255,194,61,'+(.09+.08*pulse())+')';ctx.fillRect(LW-6,bx[0],LE-LW+12,bx[1]-bx[0]);ctx.strokeStyle='rgba(255,194,61,'+(.45+.4*pulse())+')';ctx.lineWidth=3;ctx.setLineDash([12,7]);ctx.strokeRect(LW-6,bx[0],LE-LW+12,bx[1]-bx[0]);ctx.restore()}
   }
   if((t.state==='outer'||t.state==='arriving')&&S.stage.loops&&!t.type.nonstop&&!bkTheme()){ // the siding is worth using (the platform it is booked on is busy or closing, another train is waiting behind it, or it is early): outline it too, next to the planned platform
    const pl0=t.sched&&t.sched.plat!=null?S.lanes[t.sched.plat]:null,blocked=!!pl0&&(pl0.busy||pl0.closed||(pl0.warnT>0&&pl0.warnT<NOENTRY)),behind=S.held>0||S.sched.some(e=>!e.spawned&&e.side===t.side&&e.t-S.t<8),early=!!(t.early&&t.sched&&S.t<t.sched.sched);
    if(blocked||behind||early)for(const k of loopKs(t.side)){
     if(entryOn(t.side)&&k===entryK(t.side))continue;
     if(checkEntry(t,{kind:'loop',k}))continue; // occupied, or it leads nowhere this train can use
+    if(!noPlan()&&t.sched&&t.sched.plat!=null&&!sidingLanes(t.side,k).some(l=>l.idx===t.sched.plat))continue;
     const sy=t.iy+ldy(t.side,k),xa=X(t.side,1170),xb=X(t.side,LHOLD),bx0=Math.min(xa,xb)-10,bw=Math.abs(xb-xa)+20;
     ctx.save();ctx.fillStyle='rgba(255,194,61,'+(.09+.08*pulse())+')';ctx.fillRect(bx0,sy-17,bw,34);ctx.strokeStyle='rgba(255,194,61,'+(.45+.4*pulse())+')';ctx.lineWidth=3;ctx.setLineDash([12,7]);ctx.strokeRect(bx0,sy-17,bw,34);ctx.restore();
    }
@@ -5521,7 +5525,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
      const exp=S.trains.find(t=>t.key==='express'&&t.state==='outer');
      if(exp){show(0,'⚡ Express Train: High speed and 4s dwell. Route to Platform 2!');seenTips[4]=true;setTimeout(()=>coach.hidden=true,7000);}
     }else if(S.round===5&&!seenTips[5]){
-     const tr=S.trains.find(t=>t.state==='outer');
+     const tr=S.trains.find(t=>t.state==='outer'&&!t.type.nonstop&&t.key!=='goods');
      if(tr&&sel&&sel.train===tr){show(0,'💡 Siding Tip: Tap a siding above the tracks to park this train out of the way.');seenTips[5]=true;setTimeout(()=>coach.hidden=true,7000);}
     }else if(S.round===6&&!seenTips[6]){
      const vip=S.trains.find(t=>t.vip&&t.state==='outer');
@@ -5529,7 +5533,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
     }else if(S.round===7&&!seenTips[7]){
      const ns=S.trains.find(t=>t.type&&t.type.nonstop&&t.state==='outer');
      const br=S.trains.find(t=>t.dest==='branch'&&t.state==='ready');
-     if(ns){show(0,'⚡ Non-stop train: Route onto Through lines (PF 0/5) immediately so it doesn\'t stop!');seenTips[7]=true;setTimeout(()=>coach.hidden=true,7000);}
+     if(ns){show(0,'⚡ Non-stop train: Route onto a Through line immediately so it doesn\'t stop!');seenTips[7]=true;setTimeout(()=>coach.hidden=true,7000);}
      else if(br){show(0,'🌿 Branch train: Dispatch through the amber branch signal with the arrow!');seenTips['7b']=true;setTimeout(()=>coach.hidden=true,7000);}
     }else if((S.round===21||S.round===25)&&!seenTips[S.round]){
      const ent=S.trains.find(t=>t.viaEntry&&(t.state==='outer'||t.state==='loop'));
@@ -5775,7 +5779,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
    window.__guideTrain=t;
    say(1,'An entry train has arrived on the angled line. Tap the train.');
    for(let i=0;i<3&&a.sel().train!==t;i++)if(!await tapAt(()=>a.bodyPos(t)))return;
-   const tgtIdx=isE?4:3;
+   const tgtIdx=isE?6:3;
    const lane=a.S().lanes.find(l=>l.enabled&&l.idx===tgtIdx)||a.S().lanes.find(l=>l.enabled&&l.idx===3);
    say(2,'Entry tracks feed DIRECTLY into Platform 3 or 4 only. Tap '+lane.name+'.');
    for(let i=0;i<3&&!a.sel().target;i++)if(!await tapAt(()=>({x:(a.LW+a.LE)/2,y:a.tapY(lane)})))return;

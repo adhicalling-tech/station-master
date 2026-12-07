@@ -1065,6 +1065,10 @@ h1, h2, h3 {
 /* Track is drawn on a 1400 x H canvas. Full screen bleed utilizes entire viewport height. */
 const BUILD_LABEL='1.0.0';
 let perfRenderMs=0,perfFrames=0;
+let worstDealMs=0,worstDealRound=0,dealTimer=null,frameErrLogged=false;
+function trackWorstDeal(ms,round){
+ if(ms>worstDealMs){worstDealMs=ms;worstDealRound=round;}
+}
 const W=1400;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false}),capEl=document.getElementById('cap');
 const DPR=Math.min(2,Math.max(window.devicePixelRatio||1,(typeof screen==='undefined'?W:Math.max(screen.width,screen.height))/W));
@@ -1511,17 +1515,16 @@ function reset(round,score){ // on the Daily challenge the whole round is built 
  return resetCore(round,score);
 }
 function resetCore(round,score){
- perfRenderMs=0;perfFrames=0;
+ perfRenderMs=0;perfFrames=0;nextDraw=0;lastFrame=0;
  round=round||roundList()[0];score=score||0;const Q=quotaFor(round),st=stageFor(round);const prev=S;
  S={t:0,spawnT:1.2,num:101,trains:[],claims:{E:[],W:[]},score:score,roundStart:score,round:round,quota:Q,remaining:{...Q},completed:{local:0,express:0,goods:0,nonstop:0},total:Object.values(Q).reduce((a,b)=>a+b,0),over:false,done:0,held:0,pops:[],flash:null,log:[],lossHeld:0,bestAtStart:best,stage:st,branches:branchSidesFor(round,st),streak:0,bestStreak:0,maxWait:0,planMiss:0,lateCount:0,gapCount:0,sidingUsed:0,earlyParked:0,goalsShown:false,goals:[],maint:null,satSum:0,satN:0,effSum:0,effN:0,effIdle:0,effBlock:0,brSeen:0,brGiven:0,vipWarned:false,vipDone:false,
+    dealMs:0,verTries:0,dealReady:false,
     particles:[],
     ovl:0,unfair:false,replay:!!REPL,theme:themeOf(round),fast:(themeOf(round)&&themeOf(round).fast)?(LEVEL==='easy'?1.5:themeOf(round).fast):0, // the round's theme (see THEMES) and, for a fast round, its speed
     goalSeen:{},closeT:1e9,mseed:1,lossTot:0,vipAt:-1, // these three are drawn in rollTimetable
     lanes:LANES.map((l,i)=>({...l,idx:i,x0:(W-l.len)/2,busy:null,crowd:Math.floor(rnd(3,8)),pax:[],glow:0,enabled:st.lanes.includes(i),closed:false,closedT:0,warnT:0,maintKind:null}))};
  if(S.theme&&S.theme.swap){const a=S.lanes[1],b=S.lanes[2];for(const f of ['kind','ok','label']){const t=a[f];a[f]=b[f];b[f]=t}} // Switch Day: PF 1 and PF 2 swap roles (the labels on the platforms swap with them)
- if(DEMO)rollTimetable();else dealVerifiedRound(); // see "Perfect-play check"
- if(!DEMO&&!tutOn())for(const e of S.sched)if(!e.spawned&&e.open&&!e.vip&&!e.emg)spawnEntry(e); // the first train is on the track the moment the round begins (standing at its platform, or well along its approach), not only after the first tick; it was dealt, and tested, as a train due at t=0.3
- S.goals=pickGoals();
+
  {const sb=document.getElementById('speed');if(sb){if(S.fast){speed=1;sb.textContent='Speed '+S.fast+'x (round)'}else sb.textContent='Speed '+speed+'x';sb.disabled=!!S.fast}} // a fast round has its speed fixed
  S.liveN=0;S.nextLive=5;S.allowLive=!DEMO&&LEVEL!=='daily'&&!window.__noLive&&!S.unfair; // live traffic (see liveExtra): not in the Daily, where everyone sees the same trains
  S.introPending=!DEMO;S.goalSeen={}; // the round briefing opens as soon as no other screen is in the way, and the round stays frozen until OK
@@ -1541,6 +1544,16 @@ function resetCore(round,score){
  const re=document.getElementById('roundEnd');if(re)re.hidden=true;
  introOpen=false;{const ri=document.getElementById('rIntro');if(ri)ri.hidden=true}
  emgOpen=false;{const ea=document.getElementById('emgAlert');if(ea)ea.hidden=true}
+ if(dealTimer){clearTimeout(dealTimer);dealTimer=null;}
+ if(DEMO||tutOn()||window.__NODRAW)ensureDeal();
+ else{
+  if(S.introPending&&overlaysClear())showIntro();
+  requestAnimationFrame(()=>{
+   requestAnimationFrame(()=>{
+    dealTimer=setTimeout(ensureDeal,0);
+   });
+  });
+ }
 }
 /* ---------- On-screen messages: one manager ----------
    Three fixed zones, one message each, that never overlap one another, the timetable boards, the top-bar buttons and score boxes, or the round chips:
@@ -1836,8 +1849,8 @@ function showIntro(){
  $('riDots').setAttribute('aria-label','Round '+rn+' of '+rmax(LEVEL));
  if(S.unfair)$('riKick').textContent+=' · ⚠ Overload';
  $('riNews').textContent=(LEVEL!=='daily'&&S.round>1&&(S.round-1)%CH_LEN===0&&!S.replay?'★ PROMOTED: '+stationOf(S.round).name+', a '+stationOf(S.round).cls+' of about '+stationOf(S.round).pop+' people. ':'')+(th?(th.unfair&&!S.unfair?th.fairLine:th.line)+(th.falseflag?(LEVEL==='easy'?' On Easy it lies for one train in three.':' It lies every time, and a wrong exit signal is not refused.'):'')+(th.blackout&&LEVEL==='easy'?' On Easy the boards fail only for the middle of the round.':th.blackout&&LEVEL==='hard'?' On Hard the late and early tags on the trains are gone too.':'')+(S.fast?' (Speed fixed at '+S.fast+'x.)':'')+' ':'')+(S.stage.entries&&S.stage.entries.length&&!first?'Some locals and expresses arrive on the dedicated '+(S.stage.entries.length>1?'entries (west and east)':'west entry')+', at an angle: they wait at the siding signal and can only go to PF 3 or PF 4. ':'')+(first?st.news.join(' '):(th?branchNote():(branchNote()||'Bring every train in safely, on the right platform and on time.')));
- $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
- $('riGoals').innerHTML=S.goals.length?'<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>':'';
+ $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
+ $('riGoals').innerHTML=(S.goals&&S.goals.length)?'<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>':'<h3>Round challenge</h3><div class="rgoal" style="--i:0"><span>🎯</span><span>Planning challenge...</span></div><div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>';
  const demoInfo=getFeatureDemo(S.round);
  const dBtn=$('riDemo');
  if(dBtn){
@@ -1867,7 +1880,9 @@ function getFeatureDemo(r){
  return null;
 }
 function closeIntro(){
- if(!introOpen)return;introOpen=false;document.getElementById('rIntro').hidden=true;sfx('select');
+ if(!introOpen)return;
+ ensureDeal();
+ introOpen=false;document.getElementById('rIntro').hidden=true;sfx('select');
  if(S.round===1)say(CLK+' a train to select it.');
  checkShowcase();
 }
@@ -1955,7 +1970,7 @@ function emgHud(){
  const el=document.getElementById('emgHud');if(!el)return;
  let show=false,cls='',arrow='',txt='',time='';
  if(S&&!S.over&&!DEMO&&!SHADOW){
-  const t=S.trains.find(x=>x.emg&&x.state!=='gone'),e=!t&&S.emgWarned?S.sched.find(x=>x.emg&&!x.spawned):null;
+  const t=S.trains.find(x=>x.emg&&x.state!=='gone'),e=!t&&S.emgWarned&&S.sched?S.sched.find(x=>x.emg&&!x.spawned):null;
   const dirA=sd=>sd==='W'?'▶':'◀'; // the way it travels: from the west it runs east
   if(t){
    show=true;arrow=dirA(t.side);
@@ -1975,7 +1990,7 @@ let emgVis={t:-1e9,x0:0,x1:W};
 function drawEmgArrows(){ // red chevrons at the edge where the emergency train comes in, pointing the way it will travel
  if(!S||S.over||DEMO||emgOpen)return;
  let sd=null;const t=S.trains.find(x=>x.emg&&x.state==='arriving');
- if(t)sd=t.side;else if(S.emgWarned){const e=S.sched.find(x=>x.emg&&!x.spawned);if(e)sd=e.side}
+ if(t)sd=t.side;else if(S.emgWarned&&S.sched){const e=S.sched.find(x=>x.emg&&!x.spawned);if(e)sd=e.side}
  if(!sd)return;
  const y=INY[sd]-34,dir=sd==='E'?-1:1,now=performance.now()/1000;
  const nowMs=performance.now();
@@ -2735,6 +2750,8 @@ function getPlaytestSummary(isFinale){
  const sat=(isFinale&&FIN)?FIN.sat:Math.round(satNow());
  const eff=(isFinale&&FIN)?FIN.eff:Math.round(effNow());
  const avgCost=perfFrames>0?(perfRenderMs/perfFrames).toFixed(2)+' ms (cost, throttled to 60 FPS, '+perfFrames+' frames)':'N/A';
+ const dealSetup=(S&&S.dealMs!==undefined)?S.dealMs+' ms ('+(S.verTries||1)+' tries)':'N/A';
+ const worstSetup=worstDealMs>0?worstDealMs+' ms (round '+worstDealRound+')':'N/A';
  const vp=window.innerWidth+'x'+window.innerHeight;
  const dpr=(window.devicePixelRatio||1).toFixed(2);
  const ua=navigator.userAgent||'unknown';
@@ -2749,6 +2766,8 @@ function getPlaytestSummary(isFinale){
   'Passenger Satisfaction: '+sat+'%',
   'Operating Efficiency: '+eff+'%',
   'Average Frame Time: '+avgCost,
+  'Round setup: '+dealSetup,
+  'Worst round setup: '+worstSetup,
   'Viewport: '+vp+' @ '+dpr+'x',
   'User Agent: '+ua,
   '--------------------------------------'
@@ -3242,8 +3261,46 @@ function dealUnfairRound(){
  S.ovl=0;S.unfair=false;dealFairRound(); // no suitable overload deal: an ordinary round instead
 }
 function dealVerifiedRound(){
- if(S.theme&&S.theme.unfair)return dealUnfairRound();
- dealFairRound();
+ const t0=performance.now();
+ if(S.theme&&S.theme.unfair)dealUnfairRound();
+ else dealFairRound();
+ S.dealMs=Math.round(performance.now()-t0);
+ trackWorstDeal(S.dealMs,S.round);
+}
+function updateIntroGoals(){
+ const $=id=>document.getElementById(id);
+ const ri=$('rIntro');if(!ri||ri.hidden||!S)return;
+ $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
+ if(S.goals&&S.goals.length)$('riGoals').innerHTML='<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>';
+ if(S.unfair&&$('riKick')&&!$('riKick').textContent.includes('Overload'))$('riKick').textContent+=' · ⚠ Overload';
+}
+let inDeal=false;
+function ensureDeal(){
+ if(!S||S.dealReady||inDeal)return;
+ inDeal=true;
+ try{
+  if(dealTimer){clearTimeout(dealTimer);dealTimer=null;}
+  const run=()=>{
+   try{
+    if(DEMO)rollTimetable();else dealVerifiedRound();
+   }catch(err){
+    console.error('dealVerifiedRound failed, falling back to rollTimetable:',err);
+    try{rollTimetable();}catch(e2){}
+   }
+   if(!DEMO&&!tutOn()&&S.sched)for(const e of S.sched)if(!e.spawned&&e.open&&!e.vip&&!e.emg)spawnEntry(e);
+   S.goals=pickGoals();
+   S.dealReady=true;
+   updateIntroGoals();
+   try{hud();}catch(e){}
+  };
+  if(LEVEL==='daily'&&!DEMO&&typeof dailyDate==='function'){
+   withSeed(hashStr(dailyDate()+'#'+S.round+'#deal'),run);
+  }else{
+   run();
+  }
+ }finally{
+  inDeal=false;
+ }
 }
 function dealFairRound(){ // deal the traffic, test it, deal again until a perfect play exists
  const t0=performance.now(),useClock=LEVEL!=='daily'; // the Daily challenge uses a fixed number of tries, so everyone gets the same timetable
@@ -3860,10 +3917,10 @@ function angerOf(t){
 }
 const moodLevel=a=>a<=0?0:a<.34?1:a<.67?2:3; // 1 = some are impatient, 2 = a good part is angry (the carriages glow red), 3 = most are furious
 function moodOf(t){return moodLevel(angerOf(t))}
-function crowdSound(){ // tells the sound code how angry the passengers are: begins grumbling when delays mount, louder and busier with more angry trains
+function crowdSound(){ // tells the sound code how angry the passengers are: begins grumbling only when carriages turn red (mood >= 2, anger >= .34)
  if(!window.__audio||!window.__audio.crowd)return;
  let s=0;
- if(S&&!S.over&&!paused&&!DEMO&&!tutOn())for(const t of S.trains){const a=angerOf(t);if(a>.12)s+=(a-.12)/.88}
+ if(S&&!S.over&&!paused&&!DEMO&&!tutOn())for(const t of S.trains){const a=angerOf(t);if(a>=.34)s+=(a-.34)/.66}
  window.__audio.crowd(Math.min(1,s));
  checkQueueHorn();
 }
@@ -4542,7 +4599,7 @@ function boardHtml(end,tier,maxRows){
    else if(t.type.nonstop&&t.state==='go')add(2,t.key,'◂',lab(t.key),'<u>THRU</u>','passing','',t);
   }
  }
- for(const e of S.sched){ // trains not yet in: due at this end
+ if(S&&S.sched)for(const e of S.sched){ // trains not yet in: due at this end
   if(e.spawned||e.side!==end)continue;const eta=e.t-S.t;
   add(eta<=0?-2.5:eta,e.key,'▸',(e.emg?'🚨 ':e.vip?'★ ':'')+(e.ltd?ltdL:lab(e.key))+dtag(e.dest)+etag(e.entry&&entryOn(e.side))+dv(e.dev),pt(e),eta<=0?'held':Math.ceil(eta)+'s',eta<=0?'now':'',null,e.vip,e.ltd,e.emg);
  }
@@ -4580,6 +4637,7 @@ function boardSigTop(end,el){ // the top (screen y) of the outer signal at this 
  for(const id of ['boardW','boardE']){const el=document.getElementById(id);if(el)el.addEventListener('click',e=>{if(!e.target.closest('.bh'))return;e.stopPropagation();const on=root.classList.toggle('bmin');try{localStorage.setItem('sm_bmin',on?'1':'0')}catch(x){}boardCache.W=boardCache.E='';Msg.invalidate()})}
 }
 function hud(){
+ if(S&&!S.dealReady&&!DEMO&&!tutOn())return;
  updateBoards();emgHud();Msg.tick();
  scoreTick(0);
  document.getElementById('sSat').textContent=Math.round(satNow())+'%';
@@ -4602,7 +4660,7 @@ function scoreTick(rdt){
  const txt=String(Math.round(dispScore));if(el.textContent!==txt)el.textContent=txt;
 }
 let hazeOn=false; // whether the paused-game haze is currently applied (frame() toggles body.hazy when this changes)
-let last=performance.now(),lastDraw=0,lastFrame=0,hudT=0,DEVAUTO=false; // DEVAUTO (developer mode only): the scripted player plays the live round
+let last=performance.now(),lastDraw=0,lastFrame=0,nextDraw=0,hudT=0,DEVAUTO=false; // DEVAUTO (developer mode only): the scripted player plays the live round
 /* ---------- Three.js WebGL Real-3D Engine Subsystem ---------- */
 let scene3d, camera3d, renderer3d, train3dGroup, track3dGroup, station3dGroup;
 const trainMeshMap = new Map();
@@ -4725,36 +4783,48 @@ function create3DCarriageMesh(t,carIdx){
 }
 
 function frame(now){
- const tFrameStart=performance.now();
- const elapsed=now-(lastFrame||0);
- // 60 FPS cap: prevents GPU/CPU overheating on 90Hz/120Hz displays
- if(elapsed<15.5&&!paused&&!introOpen&&!emgOpen&&overlaysClear()){
+ try{
+  const tFrameStart=performance.now();
+  const elapsed=now-(lastFrame||0);
+  // 60 FPS cap: steady pacing on 60Hz, 90Hz, 120Hz and 144Hz displays
+  const throttle=!paused&&!introOpen&&!emgOpen&&overlaysClear();
+  if(throttle&&nextDraw&&now<nextDraw-1){
+   return;
+  }
+  if(!throttle||!nextDraw||now-nextDraw>16.67){
+   nextDraw=now+16.67;
+  }else{
+   nextDraw+=16.67;
+  }
+  lastFrame=now;
+  const dealPending=S&&!S.dealReady&&!DEMO&&!tutOn();
+  if(ENABLE_3D){
+   if(!renderer3d)init3DEngine();
+   try{if(!dealPending)update3DTrains()}catch(e){}
+  }
+  let dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!dealPending)scoreTick(dt);
+  if(window.__tutActive===true&&S.round===1&&!DEMO&&(S.introPending||introOpen)){S.introPending=false;if(introOpen){introOpen=false;document.getElementById('rIntro').hidden=true}} // a new player goes straight into the interactive tutorial: no briefing screen first
+  if(S&&S.introPending&&!introOpen&&!DEMO&&overlaysClear())showIntro();
+  if(!dealPending&&!paused&&!introOpen&&!emgOpen){const sp=speed*(S.fast||1);dt*=sp*LV.speed;const n=Math.max(sp>1?2:1,Math.ceil(sp));for(let k=0;k<n;k++){if(DEVAUTO&&!S.over)witnessAct();update(dt/n)}}
+  // Paused: the game area (the track picture and the timetable boards) goes hazy, so nobody can study the station and plan ahead while the clock is stopped. The top bar, the round chips and the buttons stay sharp.
+  {const want=paused&&!DEMO&&!S.over&&!introOpen&&overlaysClear();if(want!==hazeOn){hazeOn=want;document.body.classList.toggle('hazy',want)}}
+  // While the game is paused, or the briefing or another full-screen panel is open, nothing moves: redraw only about 15 times a second (enough for the pulsing highlights). requestAnimationFrame keeps running, so resuming is instant.
+  const welEl=document.getElementById('welcome'),isWel=welEl&&!welEl.hidden;
+  if(!isWel&&!dealPending){
+   if(paused||introOpen||emgOpen||!overlaysClear()){if(!lastDraw||now-lastDraw>=66){draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}}else{draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}
+  }
+  if(!dealPending){hudT-=dt;if(hudT<=0){hudT=.1;hud();crowdSound()}}
+  const renderCost=performance.now()-tFrameStart;
+  if(!paused&&!introOpen&&!emgOpen&&overlaysClear()&&elapsed<100&&!dealPending){
+   perfRenderMs+=renderCost;
+   perfFrames++;
+  }
+ }catch(err){
+  if(!frameErrLogged){frameErrLogged=true;console.error('frame error:',err)}
+ }finally{
   requestAnimationFrame(frame);
-  return;
  }
- lastFrame=now;
- if(ENABLE_3D){
-  if(!renderer3d)init3DEngine();
-  try{update3DTrains()}catch(e){}
- }
- let dt=Math.min(.05,(now-last)/1000);last=now;scoreTick(dt);
- if(window.__tutActive===true&&S.round===1&&!DEMO&&(S.introPending||introOpen)){S.introPending=false;if(introOpen){introOpen=false;document.getElementById('rIntro').hidden=true}} // a new player goes straight into the interactive tutorial: no briefing screen first
- if(S.introPending&&!introOpen&&!DEMO&&overlaysClear())showIntro();
- if(!paused&&!introOpen&&!emgOpen){const sp=speed*(S.fast||1);dt*=sp*LV.speed;const n=Math.max(sp>1?2:1,Math.ceil(sp));for(let k=0;k<n;k++){if(DEVAUTO&&!S.over)witnessAct();update(dt/n)}}
- // Paused: the game area (the track picture and the timetable boards) goes hazy, so nobody can study the station and plan ahead while the clock is stopped. The top bar, the round chips and the buttons stay sharp.
- {const want=paused&&!DEMO&&!S.over&&!introOpen&&overlaysClear();if(want!==hazeOn){hazeOn=want;document.body.classList.toggle('hazy',want)}}
- // While the game is paused, or the briefing or another full-screen panel is open, nothing moves: redraw only about 15 times a second (enough for the pulsing highlights). requestAnimationFrame keeps running, so resuming is instant.
- const welEl=document.getElementById('welcome'),isWel=welEl&&!welEl.hidden;
- if(!isWel){
-  if(paused||introOpen||emgOpen||!overlaysClear()){if(!lastDraw||now-lastDraw>=66){draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}}else{draw();try{if(renderer3d)renderer3d.render(scene3d,camera3d)}catch(e){}lastDraw=now||1}
- }
- hudT-=dt;if(hudT<=0){hudT=.1;hud();crowdSound()}
- const renderCost=performance.now()-tFrameStart;
- if(!paused&&!introOpen&&!emgOpen&&overlaysClear()&&elapsed<100){
-  perfRenderMs+=renderCost;
-  perfFrames++;
- }
- requestAnimationFrame(frame);
 }
 let pxUnit=1; // canvas units per screen pixel; lets tap areas stay finger-sized at any zoom or screen size
 function pos(e){const r=cv.getBoundingClientRect();pxUnit=W/r.width;return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
@@ -4901,7 +4971,12 @@ function initDev(){
   window.__noLive=chk('dvNoLive');window.__noEntry=chk('dvNoEntry');
   const w=$('welcome');if(w)w.hidden=true;for(const id of ['roundEnd','review','rIntro','finale','help'])if($(id))$(id).hidden=true;
   introOpen=false;reset(r,0);S.hiT=0; // (no "new" highlights after a jump)
-  if(chk('dvSkip')){S.introPending=false;introOpen=false}
+  if(chk('dvSkip')){
+   if(dealTimer){clearTimeout(dealTimer);dealTimer=null;}
+   S.introPending=false;introOpen=false;
+   const ri=$('rIntro');if(ri)ri.hidden=true;
+   ensureDeal();
+  }
   const pb=$('pause');if(pb&&pb.textContent==='Play')pb.click();
   speed=+val('dvSpeed')||1;if(window.__smFit)window.__smFit(false);
   $('dvRound').value=String(r);
@@ -4924,13 +4999,13 @@ function initDev(){
  $('dvWel').onclick=()=>{closeAll();const w=$('welcome');if(w)w.hidden=false};
  setInterval(()=>{
   const th=S.theme,info=$('dvInfo');if(!info||$('dvBody').hidden)return;
-  const n=a=>S.sched.filter(a).length;
+  const n=a=>(S.sched||[]).filter(a).length;
   info.textContent=['Round '+S.round+' · '+(th?th.icon+' '+th.name:'(no theme)')+' · '+stationOf(S.round).name+' (tier '+tierOf()+')','Level '+LEVEL+' · grade '+S.stage.id+' '+S.stage.name+(S.stage.entries?' · entries '+S.stage.entries.join(''):''),
    'trains '+S.done+'/'+S.total+' · time '+S.t.toFixed(0)+' s · score '+Math.round(S.score-S.roundStart)+' · sat '+Math.round(satNow())+'% eff '+Math.round(effNow())+'%',
-   'perfect-play check: '+(S.verified?'VERIFIED':'not verified')+' · tries '+(S.verTries||0)+' · calm '+(S.calmUsed||0)+(S.unfair?' · OVERLOAD (best play loses '+Math.round(S.refPen)+', limit '+S.lossLimit+')':''),
+   'perfect-play check: '+(S.verified?'VERIFIED':'not verified')+' · tries '+(S.verTries||0)+(S.dealMs!==undefined?' · '+S.dealMs+' ms':'')+(worstDealMs>0?' (worst: '+worstDealMs+' ms R'+worstDealRound+')':'')+' · calm '+(S.calmUsed||0)+(S.unfair?' · OVERLOAD (best play loses '+Math.round(S.refPen)+', limit '+S.lossLimit+')':''),
    'reference: '+(S.refAvg?Math.round(S.refAvg)+' pts/train, sat '+Math.round(S.refSat||0)+'%, eff '+Math.round(S.refEff||0)+'%':'-'),
    'goals: '+(S.goals||[]).join(', ')+'  (achievable: '+(S.achievable?S.achievable.join(', '):'-')+')',
-   'timetable: '+S.sched.length+' trains · entry '+n(e=>e.entry)+' · limited '+n(e=>e.ltd)+' · VIP '+n(e=>e.vip)+' · branch '+n(e=>e.dest==='branch')+' · late/early '+n(e=>Math.abs(e.dev)>=2),
+   'timetable: '+(S.sched?S.sched.length:0)+' trains · entry '+n(e=>e.entry)+' · limited '+n(e=>e.ltd)+' · VIP '+n(e=>e.vip)+' · branch '+n(e=>e.dest==='branch')+' · late/early '+n(e=>Math.abs(e.dev)>=2),
    'flags: fast '+(S.fast||1)+' · act '+actNow()+' · blackout '+blackoutOn()+' · false flag '+ffOn()+' · live extras '+(S.allowLive?S.liveN||0:'off'),
    'paused '+paused+' · autoplay '+DEVAUTO+' · speed '+speed+'x'].join('\n');
  },400);

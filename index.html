@@ -847,6 +847,16 @@ h1, h2, h3 {
      <div class="rvtargets" id="rvTargets"></div>
      <div class="rvrounds" id="rvRounds"></div>
     </div><div class="frail" aria-hidden="true"></div></div></div>
+  <div class="finale rintro" id="unlockModal" hidden role="dialog" aria-modal="true" aria-label="Unlock Full Game"><div class="frays" aria-hidden="true"></div>
+   <div class="fbanner" id="ulBanner">
+    <div class="fbunting" aria-hidden="true"></div>
+    <div class="fribbon"><span class="rtail rl" aria-hidden="true"></span><span class="rtail rr" aria-hidden="true"></span>
+     <div class="rmain"><div class="fkick">Chapter 2 &amp; beyond</div><h2 id="ulTitle">Unlock Full Game</h2><div class="fstars" aria-hidden="true">★★★★★</div></div></div>
+    <div class="fbox">
+     <p class="fdesc" id="ulDesc">You have completed Chapter 1! Unlock the full 30-round journey across all 6 stations, including VIP trains, maintenance closures, and Meridian Metropolis.</p>
+     <div class="fbtns"><button id="ulBuy" class="fprimary" type="button">Unlock Full Game</button><button id="ulRestore" type="button">Restore Purchase</button><button id="ulClose" class="plain" type="button">Close</button></div>
+     <div class="fnote" id="ulNote" aria-live="polite"></div>
+    </div><div class="frail" aria-hidden="true"></div></div></div>
   <div class="finale" id="finale" hidden role="dialog" aria-modal="true" aria-label="Final results"><div class="frays" aria-hidden="true"></div><div class="confetti" id="confetti2" aria-hidden="true"></div>
    <div class="fbanner" id="fbanner">
     <div class="fbunting" aria-hidden="true"></div>
@@ -1460,6 +1470,161 @@ const chapterOf=r=>Math.ceil(r/CH_LEN),stationOf=r=>STATIONS[Math.min(STATIONS.l
 const isChapterEnd=r=>r%CH_LEN===0&&r<MAX_ROUND;
 const chapterRounds=ch=>Array.from({length:CH_LEN},(_,i)=>(ch-1)*CH_LEN+i+1);
 const gated=()=>LEVEL!=='daily'&&!DEMO;
+let FULL_UNLOCKED=false,BILLING_INFO={unlocked:false,pending:false,product:{}},PRODUCT_INFO={},pendingUnlockAction=null,restorePending=false;
+function extractFormattedPrice(){
+ return (PRODUCT_INFO&&PRODUCT_INFO.formattedPrice)||(BILLING_INFO&&BILLING_INFO.product&&BILLING_INFO.product.formattedPrice)||'';
+}
+function unlockCtaLabel(){
+ const p=extractFormattedPrice();
+ return p?'Unlock Full Game · '+p:'Unlock Full Game';
+}
+function updateUnlockModalUi(){
+ const buy=document.getElementById('ulBuy');
+ if(buy)buy.textContent=unlockCtaLabel();
+ const rv=document.getElementById('review');
+ if(rv&&!rv.hidden){
+  const ch=parseInt(rv.dataset.ch,10),go=document.getElementById('rvGo');
+  if(ch&&go&&go.dataset.act==='go'&&!isChapterUnlocked(ch*CH_LEN+1)){
+   const p=extractFormattedPrice();
+   go.textContent=p?'Unlock Full Game · '+p:'Unlock Full Game';
+  }
+ }
+}
+function queryProductDetailsFromBridge(){
+ const b=window.StationMasterBilling;
+ if(!b||typeof b.queryProductDetails!=='function')return;
+ try{
+  const raw=b.queryProductDetails();
+  if(raw){
+   const parsed=JSON.parse(raw);
+   if(parsed&&typeof parsed==='object'){PRODUCT_INFO=parsed;updateUnlockModalUi()}
+  }
+ }catch(e){}
+}
+function syncBillingFromBridge(){
+ const b=window.StationMasterBilling;
+ if(!b)return false;
+ try{
+  if(typeof b.getEntitlementState==='function'){
+   const st=JSON.parse(b.getEntitlementState()||'{}');
+   BILLING_INFO=st;
+   if(st.product&&typeof st.product==='object')PRODUCT_INFO=st.product;
+   FULL_UNLOCKED=!!st.unlocked;
+   return FULL_UNLOCKED;
+  }
+  if(typeof b.isFullGameUnlocked==='function'){
+   FULL_UNLOCKED=!!b.isFullGameUnlocked();return FULL_UNLOCKED;
+  }
+ }catch(e){}
+ return FULL_UNLOCKED;
+}
+syncBillingFromBridge();
+queryProductDetailsFromBridge();
+const isChapterUnlocked=r=>!gated()||chapterOf(r)<2||FULL_UNLOCKED;
+function openUnlockModal(onUnlocked){
+ if(syncBillingFromBridge()){if(typeof onUnlocked==='function')onUnlocked();return true}
+ pendingUnlockAction=typeof onUnlocked==='function'?onUnlocked:null;
+ queryProductDetailsFromBridge();
+ const um=document.getElementById('unlockModal'),note=document.getElementById('ulNote');
+ if(um){
+  const b=document.getElementById('ulBanner');
+  if(b&&typeof LV!=='undefined'){b.style.setProperty('--lc',LV.col);b.style.setProperty('--lc2',LV.lite);b.style.setProperty('--lc3',LV.dark)}
+  updateUnlockModalUi();
+  if(note)note.textContent=BILLING_INFO&&BILLING_INFO.pending?'Purchase pending confirmation. Chapter 2 will unlock once cleared.':'';
+  um.hidden=false;
+  const buy=document.getElementById('ulBuy');if(buy)buy.focus({preventScroll:true});
+  sfx('select');
+  return false;
+ }
+ return launchNativePurchase();
+}
+function closeUnlockModal(){
+ const um=document.getElementById('unlockModal');
+ if(um)um.hidden=true;
+}
+function launchNativePurchase(){
+ const b=window.StationMasterBilling,note=document.getElementById('ulNote');
+ if(b&&typeof b.launchPurchaseFlow==='function'){
+  if(note)note.textContent='Opening Google Play...';
+  try{b.launchPurchaseFlow()}catch(e){
+   if(note)note.textContent='Unable to open Google Play Billing.';
+   say('Unable to open Google Play Billing.','warn');
+  }
+  return false;
+ }
+ if(note)note.textContent='Google Play Billing is available in the Android app.';
+ say('Chapter 2+ requires unlocking the full game in the Android app.','warn');
+ return false;
+}
+function restoreFullGamePurchase(){
+ const b=window.StationMasterBilling,note=document.getElementById('ulNote');
+ if(syncBillingFromBridge()){
+  closeUnlockModal();
+  const act=pendingUnlockAction;pendingUnlockAction=null;
+  if(typeof act==='function')act();
+  return true;
+ }
+ if(b&&typeof b.refreshEntitlement==='function'){
+  restorePending=true;
+  if(note)note.textContent='Checking Google Play for an existing purchase...';
+  try{b.refreshEntitlement()}catch(e){
+   restorePending=false;
+   if(note)note.textContent='Could not check purchase status right now.';
+  }
+  return false;
+ }
+ if(note)note.textContent='Restore Purchase is available in the Android app.';
+ return false;
+}
+function requestFullGameUnlock(onUnlocked){
+ return openUnlockModal(onUnlocked);
+}
+window.__smOnBillingUpdate=function(payload){
+ if(!payload||typeof payload!=='object')return;
+ BILLING_INFO=payload;
+ if(payload.product&&typeof payload.product==='object')PRODUCT_INFO=payload.product;
+ FULL_UNLOCKED=!!payload.unlocked;
+ updateUnlockModalUi();
+ const note=document.getElementById('ulNote');
+ if(FULL_UNLOCKED){
+  restorePending=false;
+  closeUnlockModal();
+  const act=pendingUnlockAction;pendingUnlockAction=null;
+  if(typeof act==='function')act();
+  const rv=document.getElementById('review');
+  if(rv&&!rv.hidden){const ch=parseInt(rv.dataset.ch,10);if(ch)openReview(ch,rv.dataset.from||'result')}
+  if(window.__smRefreshWelcome)window.__smRefreshWelcome();
+  return;
+ }
+ const st=String(payload.status||'');
+ if(payload.pending||st==='pending'){
+  restorePending=false;
+  const msg='Purchase pending confirmation. Chapter 2 will unlock once payment clears.';
+  if(note)note.textContent=msg;
+  say(msg,'warn');
+  return;
+ }
+ if(st==='synced'&&restorePending){
+  restorePending=false;
+  if(note)note.textContent='No active purchase found for this account.';
+  return;
+ }
+ if(st==='cancelled'){
+  restorePending=false;
+  pendingUnlockAction=null;
+  const msg='Purchase cancelled. Chapter 2 remains locked.';
+  if(note)note.textContent=msg;
+  say(msg,'warn');
+  return;
+ }
+ if(st==='product_unavailable'||st==='verification_failed'||st.startsWith('error:')||st.startsWith('launch_failed:')||st.startsWith('ack_failed:')){
+  restorePending=false;
+  pendingUnlockAction=null;
+  const msg='Could not complete full game unlock ('+st+').';
+  if(note)note.textContent=msg;
+  say(msg,'warn');
+ }
+};
 const REFS={easy:[941,1246,1536,1997,3638,2461,2641,3148,2699,3484,3548,3051,4292,4072,5028,4889,4995,5110,5252,5240,5433,2617,5606,4536,5546,5597,5445,5221,4735,5321],normal:ROUND_REF,hard:[911,1317,1453,1781,2862,2524,2589,2679,2194,3415,3637,2695,3990,4151,4923,4846,4439,4739,4743,4785,4856,2514,4802,3314,4682,4684,4636,4411,3580,4512]}; // what a near-perfect play of each round earns on each level
 const QUAL={easy:{st:1.4,sat:70,eff:60,pts:.45},normal:{st:1.8,sat:78,eff:68,pts:.55},hard:{st:2.0,sat:82,eff:74,pts:.65}};
 const qualFor=ch=>{const q=QUAL[lvKey()],k=ch-1;return{st:q.st+.05*k,sat:q.sat+1.0*k,eff:q.eff+1.0*k,pts:q.pts+.02*k}}; // a little harder with every chapter
@@ -1511,6 +1676,7 @@ function applyStageInfo(st,round){
 const HI_SECS=10; // an upgrade indication and animation shows only for 10 seconds of a round, then stops cleanly
 const pulse=()=>.5+.5*Math.sin(performance.now()/180);
 function reset(round,score){ // on the Daily challenge the whole round is built from a generator seeded by the date and the round
+ if(!SHADOW&&!isChapterUnlocked(round||roundList()[0])){requestFullGameUnlock(()=>reset(round,score));return}
  if(LEVEL==='daily'&&!DEMO)return withSeed(dailySeed(round||roundList()[0]),()=>resetCore(round,score));
  return resetCore(round,score);
 }
@@ -2236,7 +2402,7 @@ function buildSchedule(){
    nc+=step} // S.calm: the last draws of a hard-to-solve round are spaced out more, then drop early/late running, so a perfect play is always found // the pacing clock runs on its own: a train pushed back to a free slot does not push every later train back with it
   let want=nc;
   let best=null,bs=1e9;
-  const ov=S.ovl&&cands.length&&idx/keys.length>=.35&&idx/keys.length<.8&&Math.random()<.22*S.ovl; // overload round: this train is booked onto a platform and junction that are still busy
+  const ov=key!=='goods'&&S.ovl&&cands.length&&idx/keys.length>=.35&&idx/keys.length<.8&&Math.random()<.22*S.ovl; // overload round: this train is booked onto a platform and junction that are still busy
   if(ov){best=pick(cands);bs=want}
   else for(const l of cands){ // earliest time this platform is free AND the junction ends are free for this train's entry and exit
    let s=Math.max(want,booked[l.idx]||0);
@@ -2244,7 +2410,7 @@ function buildSchedule(){
    if(s<bs){bs=s;best=l}
   }
   if(!best){bs=want;best={idx:null}}
-  tc=bs;if(best.idx!=null)booked[best.idx]=Math.max(booked[best.idx]||0,tc+OCC[key]*(dense?PACE_OCC:1)); // quick (Normal and Hard): a platform is booked for 70% of its usual time, so the next train follows sooner and the station is busier; the perfect-play check still re-deals any timetable that turns out unfair
+  tc=bs;if(best.idx!=null)booked[best.idx]=Math.max(booked[best.idx]||0,tc+OCC[key]*(dense&&key!=='goods'?PACE_OCC:1)); // quick (Normal and Hard): a platform is booked for 70% of its usual time, except goods which always reserves full OCC.goods
   for(const c of claimsOf(key,side,tc))ends[c[0]].push([c[1],c[2]]);
   out.push({id:idx,t:tc,sched:tc,dev:0,side,key,dest:'main',vip:false,spawned:false,slot:best.idx,entry:ent,ltd:key==='express'&&Math.random()<ltdShare()});
  });
@@ -2261,6 +2427,7 @@ function buildSchedule(){
   const r=Math.random(),lp=ch?ch.late*cs:LV.lateP,ep=ch?ch.early:LV.earlyP,lr=ch?ch.lr.map(v=>v*Math.max(.5,cs)):LV.late;
   if(r<lp)e.dev=Math.round(rnd(lr[0],lr[1]));else if(r<lp+ep)e.dev=-Math.round(rnd(LV.early[0],LV.early[1]))}
  trimDeviations(out,ch?.85:.55);
+ {let gEnd=-1e9;for(const e of out.slice().sort((a,b)=>(a.sched+a.dev)-(b.sched+b.dev))){if(e.key!=='goods')continue;const arr=Math.max(1.2,e.sched+e.dev);if(arr<gEnd)e.dev=Math.max(0,Math.ceil(gEnd-e.sched));const effArr=Math.max(1.2,e.sched+e.dev);gEnd=Math.max(gEnd,effArr+OCC.goods+(e.dev<=-2?Math.min(EARLY_MAX,-e.dev):0));}}
  if(emgE)for(const e of out)if(e===emgE||Math.abs(e.sched-emgE.sched)<14)e.dev=0; // (no lateness around the emergency train)
  for(const e of out)e.t=Math.max(1.2,e.sched+e.dev);
  out.sort((a,b)=>a.t-b.t);
@@ -2332,7 +2499,7 @@ function spawnEntry(e){
  if(e.emg){t.emg=true;t.pat=6*LV.pat;announce('EMERGENCY train '+t.num+' is entering from the '+SIDE[sd]+'! Tap it and clear its through line now, before it reaches the signal.','🚨',3)} // (a non-stop train that carries emergency supplies: it must never stop)
  // Branch destinations: some trains from a side with a branch line are bound for it. In the first round with a branch, at least one is.
  t.dest=e.dest;t.exitChoice=branchOn(sd)&&!type.nonstop;
- if(key==='goods'){t.gmode=S.gToggle?'load':'unload';S.gToggle=!S.gToggle} // goods trains alternate: unloaded, then loaded
+ if(key==='goods'){t.gmode=S.gToggle?'load':'unload';S.gToggle=!S.gToggle;S.lastGoodsSpawnT=S.t} // goods trains alternate: unloaded, then loaded
  if(e.pre)t.s=Math.round(t.sWait*e.pre); // opening trains start part of the way along their approach, so there is traffic in view as soon as the round begins
  e.spawned=true;S.trains.push(t);
  if(e.open)openTrain(t,e);
@@ -2415,11 +2582,13 @@ function liveTry(e,horizon,slow){ // pen of a test play from the live state to t
  finally{SHADOW=false;S=real;sel=rs}
  return pen;
 }
+function activeGoodsCount(){return S.trains.filter(q=>q.key==='goods'&&q.state!=='gone').length}
 function liveExtra(){
  if(S.over||SHADOW||!S.allowLive||S.t<S.nextLive||tutOn())return; // (no extra trains while the tutorial runs)
  const due=S.sched.reduce((m,e)=>e.spawned?m:Math.min(m,e.t),1e9),fill=LEVEL!=='easy'&&due-S.t>12; // a lull: nothing is due for more than 12 s (Normal and Hard): an extra train then goes into the gap instead of behind the whole timetable
  if((!fill&&S.sched.reduce((n,e)=>n+(e.spawned?0:1),0)>=4)||S.liveN>=Math.ceil(S.total*.6))return;
- const need={};let sum=0;for(const k in S.quota){const n=S.quota[k]-S.completed[k];if(n>0){need[k]=n;sum+=n}}
+ const goodsBlocked=activeGoodsCount()+S.sched.filter(e=>!e.spawned&&e.key==='goods').length>=2||(S.t-(S.lastGoodsSpawnT??-1e9))<OCC.goods;
+ const need={};let sum=0;for(const k in S.quota){if(k==='goods'&&goodsBlocked)continue;const n=S.quota[k]-S.completed[k];if(n>0){need[k]=n;sum+=n}}
  if(!sum)return;
  S.nextLive=S.t+2; // after a refusal, try again shortly
  const last=S.sched.reduce((m,e)=>Math.max(m,e.t),0);
@@ -2444,6 +2613,7 @@ function spawnTick(dt){
  const blocked={};let held=0,heldW=0;
  for(const e of S.sched){
   if(e.spawned||e.t>S.t)continue;
+  if(e.key==='goods'&&activeGoodsCount()>=2){e.tHold=(e.tHold||0)+dt;continue}
   const bkey=e.side+(e.entry&&entryOn(e.side)?'e':''); // an entry has its own line: trains on it queue behind each other, not behind the main line
   if(!blocked[bkey]&&(e.entry&&entryOn(e.side)?entryFree(e.side):sideFree(e.side))){spawnEntry(e);continue}
   blocked[bkey]=true;
@@ -2940,7 +3110,8 @@ function openReview(ch,from){
  const d1=v=>String(Math.round(v*10)/10);
  $('rvTargets').innerHTML=row('Average stars',r.s.st.toFixed(1),r.q.st.toFixed(1),r.ok[0])+row('Passenger satisfaction',d1(r.s.sat)+'%',d1(r.q.sat)+'%',r.ok[1])+row('Operating efficiency',d1(r.s.eff)+'%',d1(r.q.eff)+'%',r.ok[2])+row('Points against a near-perfect play',d1(r.s.pts*100)+'%',d1(r.q.pts*100)+'%',r.ok[3]);
  $('rvRounds').innerHTML=chapterRounds(ch).map(n=>{const c=REC[n],th=THEMES[n];return '<div class="rvr'+(n===w&&!r.qualified?' weak':'')+'"><span class="rn">Round '+n+'</span><span class="rt">'+(th?th.icon+' '+esc(th.name):'')+'</span><span class="rs">'+(c?'★'.repeat(c.st)+'☆'.repeat(3-c.st):'—')+'</span><span class="rm">'+(c?Math.round(c.sat)+'% · '+Math.round(c.eff)+'% · '+c.pts+' pts':'not played')+'</span><button type="button" data-r="'+n+'">Replay</button></div>'}).join('');
- $('rvGo').textContent=r.qualified?'Promote to '+nx.name:'Replay the weakest round'+(w?' (Round '+w+')':'');
+ const unlockPrice=extractFormattedPrice();
+ $('rvGo').textContent=r.qualified?(!isChapterUnlocked(ch*CH_LEN+1)?(unlockPrice?'Unlock Full Game · '+unlockPrice:'Unlock Full Game'):'Promote to '+nx.name):'Replay the weakest round'+(w?' (Round '+w+')':'');
  $('rvGo').dataset.act=r.qualified?'go':'replay';$('rvGo').dataset.r=w||'';
  $('roundEnd').hidden=true;$('review').hidden=false;$('rvGo').focus({preventScroll:true});sfx('select');
 }
@@ -2950,7 +3121,9 @@ function startReplay(n){
  closeReview();reset(n,REPL.score);
 }
 function promoteNow(){
- const pg=loadProgress();gateSet(0);REPL=null;closeReview();document.getElementById('roundEnd').hidden=true;
+ const pg=loadProgress(),targetRound=pg?pg.round:nextRound(S.round);
+ if(!isChapterUnlocked(targetRound)){requestFullGameUnlock(()=>promoteNow());return}
+ gateSet(0);REPL=null;closeReview();document.getElementById('roundEnd').hidden=true;
  if(pg)reset(pg.round,pg.score);else reset(nextRound(S.round),S.score);
 }
 /* ---------- end-of-round score report ---------- */
@@ -4886,10 +5059,14 @@ document.getElementById('reBtn').addEventListener('click',()=>{
  if(S.replay&&REPL){if(S.stars){openReview(chapterOf(S.round),'result');return}reset(S.round,REPL.score);return} // a replay: back to the review, or try the round again
  if(S.stars&&S.round>=MAX_ROUND){showFinale();return}
  if(S.stars&&gated()&&isChapterEnd(S.round)){openReview(chapterOf(S.round),'result');return}
- if(S.stars)reset(nextRound(S.round),S.score);else reset(S.round,S.roundStart)});
+ if(S.stars){const nr=nextRound(S.round);if(!isChapterUnlocked(nr)){requestFullGameUnlock(()=>reset(nr,S.score));return}reset(nr,S.score)}else reset(S.round,S.roundStart)});
 {const rc=document.getElementById('reCopy');if(rc)rc.addEventListener('click',()=>{sfx('select');copyPlaytestSummary(false)})}
 {const mc=document.getElementById('menuCopy');if(mc)mc.addEventListener('click',()=>{sfx('select');copyPlaytestSummary(false)})}
 {const fc=document.getElementById('fCopy');if(fc)fc.addEventListener('click',()=>{sfx('select');copyPlaytestSummary(true)})}
+{const ub=document.getElementById('ulBuy'),ur=document.getElementById('ulRestore'),uc=document.getElementById('ulClose');
+ if(ub)ub.addEventListener('click',launchNativePurchase);
+ if(ur)ur.addEventListener('click',restoreFullGamePurchase);
+ if(uc)uc.addEventListener('click',()=>{pendingUnlockAction=null;closeUnlockModal()})}
 {const go=document.getElementById('rvGo'),cl=document.getElementById('rvClose'),rr=document.getElementById('rvRounds');
  if(go)go.addEventListener('click',()=>{if(go.dataset.act==='go'){promoteNow();return}const n=parseInt(go.dataset.r,10);if(n)startReplay(n)});
  if(rr)rr.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[data-r]');if(b)startReplay(parseInt(b.dataset.r,10))});
@@ -5039,6 +5216,8 @@ window.__sm={msg:Msg,townSvg,laneBox,tailPast,showLeaderboard,challenge:()=>CHAL
     if(ri && !ri.hidden) { ri.querySelector('#riOk').click(); return true; }
     const rv = document.getElementById('review');
     if(rv && !rv.hidden) { rv.querySelector('#rvGo').click(); return true; }
+    const ul = document.getElementById('unlockModal');
+    if(ul && !ul.hidden) { pendingUnlockAction=null; closeUnlockModal(); return true; }
     const emg = document.getElementById('emgAlert');
     if(emg && !emg.hidden) { emg.querySelector('#emgOk').click(); return true; }
     const ft = document.getElementById('featShowcase');
@@ -5047,7 +5226,7 @@ window.__sm={msg:Msg,townSvg,laneBox,tailPast,showLeaderboard,challenge:()=>CHAL
     if(sel && (sel.train || sel.target)){ sel={train:null,target:null}; say(''); return true; }
     if(!paused) { document.getElementById('pause').click(); return true; }
     return false;
-  },gate:()=>gated()?gateGet():0,openReview:(ch,from)=>openReview(ch||gateGet(),from||'load'),stationName:r=>stationOf(r).name,get H(){return H},get Y0(){return Y0},adaptCanvas,tapY,other,bodyPos:t=>at(t.path,t.s-CAR/2),
+  },gate:()=>gated()?gateGet():0,isChapterUnlocked,isFullGameUnlocked:()=>FULL_UNLOCKED,unlockFullGame:requestFullGameUnlock,openReview:(ch,from)=>openReview(ch||gateGet(),from||'load'),stationName:r=>stationOf(r).name,get H(){return H},get Y0(){return Y0},adaptCanvas,tapY,other,bodyPos:t=>at(t.path,t.s-CAR/2),
  demoStart(r,type){window.__demoType=type||null;demoPrev=LEVEL;applyLevel('normal',true);DEMO=true;reset(r||1,0)}, // the demo always runs on Normal
  demoEnd(){window.__demoType=null;DEMO=false;if(demoPrev)applyLevel(demoPrev,true);demoPrev=null;const pg=loadProgress();if(pg)reset(pg.round,pg.score);else reset()},
  level:()=>LEVEL,
@@ -5168,6 +5347,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
  }
  function showWelcome(){refreshWelcome();welcome.hidden=false;if(pause.textContent==='Pause')pause.click()}
  function startGame(){if(window.__sm.gate&&window.__sm.gate()){welcome.hidden=true;window.__sm.openReview(window.__sm.gate(),'load');return} // a chapter is finished but not yet qualified: the review comes first
+  const smx=window.__sm;if(smx&&smx.levels&&smx.isChapterUnlocked){const cur=smx.levels().find(x=>x.id===smx.level());if(cur&&cur.round>0&&!smx.isChapterUnlocked(cur.round)){smx.unlockFullGame(()=>startGame());return}}
   welcome.hidden=true;if(pause.textContent==='Play')pause.click();if(window.__smFit)window.__smFit(false);if(!seen()){try{localStorage.setItem('sm_help_seen','1')}catch(e){}}} // the first time: straight into the interactive tutorial (the full How to play page stays under Info)
  document.querySelectorAll('#wLevels .wlv').forEach(b=>b.addEventListener('click',()=>{window.__sm.setLevel(b.dataset.lv);refreshWelcome()}));
  document.getElementById('wLb').addEventListener('click',()=>window.__sm.showLeaderboard(window.__sm.level()));
@@ -5175,6 +5355,7 @@ if(DEVMODE){const ready=()=>{try{initDev()}catch(e){console.error('dev panel fai
  document.getElementById('wInfo').addEventListener('click',open);
  showWelcome();
  window.__smWelcome=showWelcome;
+ window.__smRefreshWelcome=refreshWelcome;
 
  /* PC extras: full-screen button (hidden inside the Android app, which is already full screen) and keyboard shortcuts. */
  const full=document.getElementById('full'),root=document.documentElement;

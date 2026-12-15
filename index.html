@@ -1520,7 +1520,7 @@ function syncBillingFromBridge(){
 }
 syncBillingFromBridge();
 queryProductDetailsFromBridge();
-const isChapterUnlocked=r=>!gated()||chapterOf(r)<2||FULL_UNLOCKED;
+const isChapterUnlocked=r=>!window.StationMasterBilling||!gated()||chapterOf(r)<2||FULL_UNLOCKED;
 function openUnlockModal(onUnlocked){
  if(syncBillingFromBridge()){if(typeof onUnlocked==='function')onUnlocked();return true}
  pendingUnlockAction=typeof onUnlocked==='function'?onUnlocked:null;

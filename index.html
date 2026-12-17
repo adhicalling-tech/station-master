@@ -2339,9 +2339,9 @@ function planLane(e,exclude){
  }
  return best;
 }
-function assignPlat(e,exclude){ // a platform for e that breaks the rule; if none is free, e is made late (or, on Easy early on, moved later in the timetable)
+function assignPlat(e,exclude,allowShift){ // a platform for e that breaks the rule; if none is free during initial timetable generation, e is made late (or, on Easy early on, moved later in the timetable)
  let l=planLane(e,exclude);
- if(l==null||TT[e.key].nonstop||e.spawned||hardConflicts(S.lanes[l],e)===0)return l;
+ if(allowShift===false||S.dealReady||l==null||TT[e.key].nonstop||e.spawned||hardConflicts(S.lanes[l],e)===0)return l;
  if(S.round>=LV.devFrom&&!offSched(e)){const d=Math.round(mrnd(LV.late[0],LV.late[1]));e.dev=d;e.t+=d;return planLane(e,exclude)} // running late: it may overlap, and the board says so
  for(let k=0;k<400;k++){e.t+=1;e.sched+=1;l=planLane(e,exclude);if(l==null||hardConflicts(S.lanes[l],e)===0)return l}
  return l;
@@ -2352,7 +2352,7 @@ function planPlatforms(){
 }
 function replanFor(lanes){
  const ids=lanes.map(l=>l.idx);let n=0;
- for(const e of S.sched){if(e.arrived||e.plat==null||!ids.includes(e.plat))continue;const p=assignPlat(e,ids);if(p!=null&&p!==e.plat){e.plat=e.plat0=p;e.chg=true;n++}}
+ for(const e of S.sched){if(e.arrived||e.plat==null||!ids.includes(e.plat))continue;const p=planLane(e,ids);if(p!=null&&p!==e.plat){e.plat=e.plat0=p;e.chg=true;n++}}
  S.sched.sort((a,b)=>a.t-b.t);
  if(n)announce('Platform change: '+lanes.map(l=>l.name).join(' and ')+' closing for maintenance. '+n+' train'+(n>1?'s':'')+' re-planned.',undefined,3);
 }
@@ -2588,15 +2588,54 @@ function liveExtra(){
  const due=S.sched.reduce((m,e)=>e.spawned?m:Math.min(m,e.t),1e9),fill=LEVEL!=='easy'&&due-S.t>12; // a lull: nothing is due for more than 12 s (Normal and Hard): an extra train then goes into the gap instead of behind the whole timetable
  if((!fill&&S.sched.reduce((n,e)=>n+(e.spawned?0:1),0)>=4)||S.liveN>=Math.ceil(S.total*.6))return;
  const goodsBlocked=activeGoodsCount()+S.sched.filter(e=>!e.spawned&&e.key==='goods').length>=2||(S.t-(S.lastGoodsSpawnT??-1e9))<OCC.goods;
- const need={};let sum=0;for(const k in S.quota){if(k==='goods'&&goodsBlocked)continue;const n=S.quota[k]-S.completed[k];if(n>0){need[k]=n;sum+=n}}
+ const need={};let sum=0;
+ for(const k in S.quota){
+  if(k==='goods'&&goodsBlocked)continue;
+  const active=S.trains.filter(q=>q.key===k&&q.state!=='gone').length;
+  const scheduled=S.sched.filter(e=>!e.spawned&&e.key===k).length;
+  const n=S.quota[k]-((S.completed[k]||0)+active+scheduled);
+  if(n>0){need[k]=n;sum+=n}
+ }
+ if(!sum){
+  // Base quota is already completed or in-flight/scheduled: keep injecting general passenger traffic until the round ends.
+  const pool=(S.stage&&S.stage.types?S.stage.types:['local']).filter(k=>k!=='goods');
+  for(const k of (pool.length?pool:['local'])){
+   const w=(S.stage&&S.stage.weights&&S.stage.weights[k])||1;
+   need[k]=w;sum+=w;
+  }
+ }
  if(!sum)return;
  S.nextLive=S.t+2; // after a refusal, try again shortly
  const last=S.sched.reduce((m,e)=>Math.max(m,e.t),0);
+ const activeEmg=S.trains.filter(t=>t.emg&&t.state!=='gone');
+ const schedEmg=S.sched.filter(e=>e.emg&&!e.arrived);
+ const emgConflict=(sd,tCand)=>{
+  for(const t of activeEmg){
+   if(sd===t.side)return true;
+   if(sd===other(t.side)&&t.state!=='exiting'&&tCand<=S.t+12)return true;
+  }
+  for(const e of schedEmg){
+   if(Math.abs(tCand-e.t)<=15){
+    if(sd===e.side)return true;
+    if(sd===other(e.side)&&tCand>=e.t-10&&tCand<=e.t+10)return true;
+   }
+  }
+  return false;
+ };
+ const timeForSide=(sd,k)=>{
+  const lastSide=S.sched.reduce((m,e)=>e.side===sd?Math.max(m,e.t):m,0);
+  let tCand=Math.max(last+Math.max(2.5,6-last/50)*rnd(.8,1.4)*LV.gap*(1+.25*k),S.t+8,lastSide+9);
+  if(fill){tCand=S.t+6+2*k;for(let g=0;g<60&&S.sched.some(q=>q.side===sd&&Math.abs(q.t-tCand)<9);g++)tCand+=1}
+  return tCand;
+ };
  for(let k=0;k<3;k++){
   let r=Math.random()*sum,key=null;for(const q in need){key=q;r-=need[q];if(r<=0)break}
-  const side=Math.random()<.5?'E':'W',lastSide=S.sched.reduce((m,e)=>e.side===side?Math.max(m,e.t):m,0); // two trains at the same end are never closer than 9 s: an entry takes the junction about 6 s
-  let tc=Math.max(last+Math.max(2.5,6-last/50)*rnd(.8,1.4)*LV.gap*(1+.25*k),S.t+8,lastSide+9);
-  if(fill){tc=S.t+6+2*k;for(let g=0;g<60&&S.sched.some(q=>q.side===side&&Math.abs(q.t-tc)<9);g++)tc+=1} // into the lull, at least 9 s from any train at the same end (an entry takes the junction about 6 s)
+  let side=Math.random()<.5?'E':'W',tc=timeForSide(side,k);
+  if(emgConflict(side,tc)){
+   const alt=other(side),altTc=timeForSide(alt,k);
+   if(emgConflict(alt,altTc))continue;
+   side=alt;tc=altTc;
+  }
   const e={id:S.sched.length,t:tc,sched:tc,dev:0,side,key,dest:'main',vip:false,spawned:false,live:true,ltd:key==='express'&&Math.random()<ltdShare()};
   if(!fill&&S.round>=LV.devFrom&&k===0&&Math.random()<LV.lateP)e.dev=Math.round(rnd(LV.late[0],LV.late[1])),e.t=Math.max(S.t+3,tc+e.dev);
   if(branchOn(side)&&!TT[key].nonstop&&Math.random()<LV.branchP)e.dest='branch';
@@ -2992,6 +3031,7 @@ function meterHtml(label,pct,good,bonusTxt){return '<div class="rmeter"><div cla
 function endRound(){
  if(SHADOW){S.over=true;return} // a test play off screen: no report, no saving
  S.over=true;S.pops=[];
+ for(const t of S.trains){if(t.state!=='gone'&&t.sched&&t.sched.live&&t.liveDrain>0){S.score+=t.liveDrain;t.liveDrain=0}}
  const pts=S.score-S.roundStart,avg=pts/Math.max(1,S.done); // per train handled (the same as per target train when no extra trains came)
  /* STARS. 0 = not passed (under 20 points per train). Passing earns 1 star; the other two are for how well the station was run, from three things that carry equal weight in spirit:
     the score per train (20 = a pass, STAR_REF = full marks), passenger satisfaction and operating efficiency. perf = 40% score + 30% satisfaction + 30% efficiency.
@@ -3562,7 +3602,7 @@ function update(dt){
    const earlyWait=t.early&&t.sched&&S.t<t.sched.sched; // an early train is not yet due: waiting costs it nothing
    if(!earlyWait&&!tutOn())t.waitT+=dt; // (the tutorial's train may wait as long as the player needs)
    t.effChk=(t.effChk||0)-dt;if(t.effChk<=0){t.effChk=.1;if(!earlyWait&&!tutOn()&&freeRightPlatform(t))t.idleFree=(t.idleFree||0)+.1} // efficiency: a right platform sat free while this train waited
-   if(t.waitT>t.pat){S.score-=WAITRATE*dt;t.lossWait+=WAITRATE*dt}}
+   if(t.waitT>t.pat){const d=WAITRATE*dt;S.score-=d;t.lossWait+=d;if(t.sched&&t.sched.live)t.liveDrain=(t.liveDrain||0)+d}}
   else if(t.state==='set'){t.setT-=dt;if(t.setT<=0){t.state='go';t.v=10}}
   else if(t.state==='go'){
    const dist=t.sStop-t.s;
@@ -3580,7 +3620,7 @@ function update(dt){
     }
    }
   } else if(t.state==='dwell'){t.dwellT-=dt;t.lane.crowd=Math.max(0,t.lane.crowd-dt*2.5);if(t.dwellT<=0){t.state='ready';if(t.key==='goods'&&t.lane.kind==='Goods')t.lane.pileFull=t.gmode!=='load'}} // an unloaded train leaves its crates piled on the apron; a loaded one takes them away
-  else if(t.state==='ready'){if(!tutOn())t.readyT+=dt;if(t.readyT>t.buf&&!tutOn()){S.score-=LATERATE*dt;t.lossLate+=LATERATE*dt}}
+  else if(t.state==='ready'){if(!tutOn())t.readyT+=dt;if(t.readyT>t.buf&&!tutOn()){const d=LATERATE*dt;S.score-=d;t.lossLate+=d;if(t.sched&&t.sched.live)t.liveDrain=(t.liveDrain||0)+d}}
   else if(t.state==='exiting'){t.v=Math.min(t.v+vmax*1.1*dt,vmax,t.vcap);t.s+=t.v*dt}
   if(!SHADOW&&!tutOn()){const lv=moodOf(t);if(lv>(t.moodMax||0)){t.moodMax=lv;if(lv>=2){if(!t.angry){t.angry=true;S.angryN=(S.angryN||0)+1}say(t.num+' '+t.type.label+': passengers are getting '+(lv>=3?'furious':'angry')+' ('+moodWhy(t)+').','bad')}}} // the first time a train's passengers turn angry (and again when furious)
   if(t.entryLock&&t.s-t.L>t.sClearIn){release(t.side,t,'entry');t.entryLock=false}

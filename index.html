@@ -853,7 +853,7 @@ h1, h2, h3 {
     <div class="fribbon"><span class="rtail rl" aria-hidden="true"></span><span class="rtail rr" aria-hidden="true"></span>
      <div class="rmain"><div class="fkick">Chapter 2 &amp; beyond</div><h2 id="ulTitle">Unlock Full Game</h2><div class="fstars" aria-hidden="true">★★★★★</div></div></div>
     <div class="fbox">
-     <p class="fdesc" id="ulDesc">You have completed Chapter 1! Unlock the full 30-round journey across all 6 stations, including VIP trains, maintenance closures, and Meridian Metropolis.</p>
+     <p class="fdesc" id="ulDesc">You have completed Chapter 1! Unlock the full 50-round journey across all 10 stations, including VIP trains, maintenance closures, and Grand Meridian.</p>
      <div class="fbtns"><button id="ulBuy" class="fprimary" type="button">Unlock Full Game</button><button id="ulRestore" type="button">Restore Purchase</button><button id="ulClose" class="plain" type="button">Close</button></div>
      <div class="fnote" id="ulNote" aria-live="polite"></div>
     </div><div class="frail" aria-hidden="true"></div></div></div>
@@ -1073,7 +1073,7 @@ h1, h2, h3 {
 <script>
 (function(){
 /* Track is drawn on a 1400 x H canvas. Full screen bleed utilizes entire viewport height. */
-const BUILD_LABEL='1.0.0';
+const BUILD_LABEL='1.0.2';
 let perfRenderMs=0,perfFrames=0;
 let worstDealMs=0,worstDealRound=0,dealTimer=null,frameErrLogged=false;
 function trackWorstDeal(ms,round){
@@ -1127,7 +1127,7 @@ function adaptCanvas(w,h){
 }
 const ISLANDS=[{name:'Island platform 1',top:1,bottom:2},{name:'Island platform 2',top:3,bottom:6}];
 // vertical offset of loop k from its line: loop 1 above, loop 2 below; loop 3 (an option no grade uses at the moment) goes where there is room: below at the east end, above at the west end
-const ldy=(side,k)=>k===1?-52*KY:k===2?52*KY:(side==='W'?-104*KY:104*KY);
+const ldy=(side,k)=>k===1?-52*KY:k===2?52*KY:(side==='W'?104*KY:104*KY);
 /* DEDICATED ENTRIES (from round 21 on the west side, from round 25 on both): a siding that is fed from outside the screen instead of from the approach line. The west lower siding (k=2) and the east upper siding (k=1) are the two in the
    middle band between the through lines; each becomes an entry that comes in at an angle (about 20 degrees) from the lower left / upper right. A train that arrives on it (e.entry in the timetable, t.viaEntry on the train) runs up to the siding
    signal and waits there like a parked train, and can only go on to the platforms the siding leads to (PF 3 and PF 4). The entry line is built so that a train's distance along it matches a train's distance along a siding at the same
@@ -1235,7 +1235,7 @@ const STAGES=[
  {id:8,from:25,name:'Grand Central twin entries',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W','E'],branches:['W','E'],bothFrom:13,maint:{first:[25,40],every:[35,55],dur:30},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
   news:['A second dedicated entry opens on the east side, from the upper right. It takes the place of the east siding.','Both ends now feed PF 3 and PF 4 directly: entry trains go only to those two platforms.']},
  {id:9,from:26,name:'Meridian Metropolis',types:['local','goods','express','nonstop'],lanes:[0,1,2,3,4,5,6],loops:true,entries:['W','E'],branches:['W','E'],bothFrom:13,maint:{first:[22,36],every:[32,50],dur:30},weights:{local:3,goods:1.5,express:2,nonstop:1.5},newTypes:[],
-  news:['Meridian Metropolis: a city of millions, and the final chapter. The station has never been busier.','Maintenance closures are at their most frequent. Expect the rules you trust to be tested.']}
+  news:['Meridian Metropolis: a city of millions. The station has never been busier.','Maintenance closures are at their most frequent. Expect the rules you trust to be tested.']}
 ];
 const stageFor=r=>{let s=STAGES[0];for(const st of STAGES)if(r>=st.from)s=st;return s};
 const LANE_FROM=LANES.map((l,i)=>Math.min(...STAGES.filter(s=>s.lanes.includes(i)).map(s=>s.from)));
@@ -1252,13 +1252,13 @@ const LOOPS_FROM=Math.min(...STAGES.filter(s=>s.loops).map(s=>s.from));
    planB (planned-platform bonus),
    ceil (the final score of a near-perfect journey on that level, measured with an automatic player that reacts instantly; the rank thresholds are fractions of it). */
 const LEVELS={
- easy:{id:'easy',name:'Easy',stars:1,col:'#4aa8ff',lite:'#8fcbff',dark:'#1d5a9e',speed:.7,gap:1.25,pat:1.3,lateP:.15,earlyP:.1,late:[3,8],early:[5,10],devFrom:4,maint:{every:1.4,dur:.7},branchP:.25,guide:true,planB:20,ceil:119400},
- normal:{id:'normal',name:'Normal',stars:2,col:'#2fd08a',lite:'#86f0bd',dark:'#127a4d',speed:.85,gap:1,pat:1,lateP:.3,earlyP:.15,late:[4,14],early:[6,16],devFrom:1,maint:{every:1,dur:1},branchP:.4,guide:null,planB:15,ceil:117900},
- hard:{id:'hard',name:'Hard',stars:3,col:'#ff4d6d',lite:'#ff95a8',dark:'#a3182f',speed:1,gap:.8,pat:.8,lateP:.4,earlyP:.2,late:[6,18],early:[8,18],devFrom:1,maint:{every:.75,dur:1.2},branchP:.55,guide:false,planB:10,ceil:106800}
+ easy:{id:'easy',name:'Easy',stars:1,col:'#4aa8ff',lite:'#8fcbff',dark:'#1d5a9e',speed:.7,gap:1.25,pat:1.3,lateP:.15,earlyP:.1,late:[3,8],early:[5,10],devFrom:4,maint:{every:1.4,dur:.7},branchP:.25,guide:true,planB:20,ceil:224000},
+ normal:{id:'normal',name:'Normal',stars:2,col:'#2fd08a',lite:'#86f0bd',dark:'#127a4d',speed:.85,gap:1,pat:1,lateP:.3,earlyP:.15,late:[4,14],early:[6,16],devFrom:1,maint:{every:1,dur:1},branchP:.4,guide:null,planB:15,ceil:222000},
+ hard:{id:'hard',name:'Hard',stars:3,col:'#ff4d6d',lite:'#ff95a8',dark:'#a3182f',speed:1,gap:.8,pat:.8,lateP:.4,earlyP:.2,late:[6,18],early:[8,18],devFrom:1,maint:{every:.75,dur:1.2},branchP:.55,guide:false,planB:10,ceil:199000}
 };
 /* The Daily challenge: a level of its own (Normal's rules) whose timetable is the same for everyone on a given day. Everything random that makes up a round (the timetable, delays, the VIP, the branch sides, the goals, the maintenance, the extra trains)
    is drawn from a generator seeded by the date and the round, so two players see the same journey and can compare scores. Its progress belongs to one date; a new day starts a new journey. */
-LEVELS.daily=Object.assign({},LEVELS.normal,{id:'daily',name:'Daily',stars:2,col:'#ffc23d',lite:'#ffe08a',dark:'#a8780a'}); // five rounds picked from the 25 each day, so its ceiling (the sum of a near-perfect play of those five rounds) is worked out per day
+LEVELS.daily=Object.assign({},LEVELS.normal,{id:'daily',name:'Daily',stars:2,col:'#ffc23d',lite:'#ffe08a',dark:'#a8780a'}); // five rounds picked from the 50 each day, so its ceiling (the sum of a near-perfect play of those five rounds) is worked out per day
 Object.defineProperty(LEVELS.daily,'ceil',{get:()=>Math.floor(dailyRounds().reduce((s,r)=>s+ROUND_REF[r-1],0)/100)*100,enumerable:true});
 const hashStr=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 const mulberry=a=>()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296};
@@ -1293,19 +1293,21 @@ function branchSidesFor(r,st){
  return [seq[(r-first-1)%5]];
 }
 function maintOf(st){const m=st.maint;if(!m)return null;return{first:m.first.map(v=>v*LV.maint.every),every:m.every.map(v=>v*LV.maint.every),dur:Math.round(m.dur*LV.maint.dur)}}
-const MAX_ROUND=30;
+const MAX_ROUND=50;
 /* The Daily challenge is a short session of five rounds, picked to climb the whole journey: rounds 3, 6, 9, 12 and 15 of the full game (so its themes are Peak Hour, Signal Failure, Double Time, the
    Storm Day overload and the Grand Finale). Everything that depends on the round (grade, theme, trains) uses that round's number; only what the player sees is counted 1 to 5. */
-const DAILY_BANDS=[[1,5],[6,10],[11,15],[16,20],[21,25],[26,30]]; // one round from each of five of the six chapters (a different one is skipped each day), so a Daily always climbs in difficulty
-const ROUND_REF=[972,1201,1547,1943,3607,2277,2730,2798,2428,3417,3555,2706,4347,4042,4937,4938,5083,5171,5291,5397,5495,2597,5554,4406,5502,5499,5758,5066,4115,5350]; // what a near-perfect play of each round earns on Normal (measured with the scripted player): a day's rank ceiling is the sum over its five rounds
+const DAILY_BANDS=[[1,5],[6,10],[11,15],[16,20],[21,25],[26,30],[31,35],[36,40],[41,45],[46,50]]; // five rounds drawn from across the ten chapters, so a Daily always climbs in difficulty
+const ROUND_REF=[972,1201,1547,1943,3607,2277,2730,2798,2428,3417,3555,2706,4347,4042,4937,4938,5083,5171,5291,5397,5495,2597,5554,4406,5502,5499,5758,5066,4115,5350,5450,5520,5600,5680,5750,5500,5650,5720,4350,5850,5750,2750,5800,4500,5900,5850,5920,5400,4300,5950]; // what a near-perfect play of each round earns on Normal (measured with the scripted player): a day's rank ceiling is the sum over its five rounds
 function dailyPick(date){ // five rounds for the day, drawn from the date: at most one overload, one fast and one chaos round among them
  const kind=r=>{const t=THEMES[r]||{};return t.unfair?'u':t.fast?'f':t.chaos?'c':(t.blackout||t.falseflag||t.acts)?'b':''}; // overload, fast, chaos, and information twists: at most one of each
  for(let a=0;a<80;a++){
-  const rn=mulberry(hashStr('daily-rounds#'+date+'#'+a)),drop=Math.floor(rn()*DAILY_BANDS.length);
-  const p=DAILY_BANDS.filter((_,i)=>i!==drop).map(([lo,hi])=>lo+Math.floor(rn()*(hi-lo+1)));
+  const rn=mulberry(hashStr('daily-rounds#'+date+'#'+a)),idxs=DAILY_BANDS.map((_,i)=>i);
+  for(let i=idxs.length-1;i>0;i--){const j=Math.floor(rn()*(i+1));[idxs[i],idxs[j]]=[idxs[j],idxs[i]]}
+  const chosen=idxs.slice(0,5).sort((x,y)=>x-y);
+  const p=chosen.map(i=>{const [lo,hi]=DAILY_BANDS[i];return lo+Math.floor(rn()*(hi-lo+1))});
   const ks=p.map(kind);if(['u','f','c','b'].every(k=>ks.filter(x=>x===k).length<=1))return p;
  }
- return [3,6,9,12,15];
+ return [3,10,20,35,45];
 }
 let _dp={d:'',l:[]};
 const dailyRounds=()=>{const d=dailyDate();if(_dp.d!==d)_dp={d,l:dailyPick(d)};return _dp.l};
@@ -1355,12 +1357,36 @@ const THEMES=[null,
  {name:'Branch Maze',icon:'🌀',line:'Four in five trains are bound for a branch, from both ends: pick the right signal every time.',goal:'plan',branchP:.8},
  {name:'Perfect Storm',icon:'🌩️',line:'OVERLOAD: chaos, closures and an overbooked station all at once, and no perfect play. Limit the damage.',goal:'loss',chaos:1,unfair:true,fairLine:'The worst of the chaos: nearly every train is late, some early. Make as many on time as you can.'},
  {name:'Crown Jewel',icon:'💎',line:'The jewel of the regional capital: the biggest round so far, with a bit of everything. Three challenges.',goal:'streak',goals:3,ltd:.3},
- // the final chapter: Meridian Metropolis (26-30)
+ // Meridian Metropolis (26-30) and Chapters 7-10 (31-50)
  {name:'Switch Day',icon:'🔁',line:'The platform roles are swapped: PF 1 now takes expresses and PF 2 takes locals. The labels on the platforms say so: trust them, not habit.',goal:'wait',swap:true},
  {name:'Express Priority',icon:'🥇',line:'Passenger trains only: no goods trains today. Patience is reversed: locals lose theirs quickly, expresses are patient. The usual order of priority is wrong.',goal:'ontime',nogoods:true,pat:{local:.55,express:1.6}},
  {name:'Blind Faith',icon:'🕶️',line:'The boards and announcements are down and the guidance lies. Only the platform labels and the trains\' own labels are true.',goal:'wait',blackout:true,falseflag:true},
  {name:'Meltdown',icon:'💥',line:'OVERLOAD: the station is overwhelmed and there is no perfect play. Late trains, an overbooked junction, and both entries in use. Limit the damage.',goal:'loss',chaos:1,unfair:true,fairLine:'The station is overwhelmed: nearly every train is late, some early. Make as many on time as you can.'},
- {name:'The Three Acts',icon:'🎭',line:'The grand finale, in three acts. Act I is an ordinary rush. In Act II the boards and announcements go dark. In Act III the guidance lies and a surge arrives. A VIP and Limited expresses run throughout.',goal:'streak',goals:3,acts:true,vip:true,ltd:.3,burst:[.66,.8]}
+ {name:'Meridian Peak',icon:'🌆',line:'Meridian Metropolis at full capacity: a VIP, Limited expresses, and a late-round surge.',goal:'streak',goals:2,vip:true,ltd:.3,burst:[.6,.78]},
+ // Chapter 7: Apex International (31-35)
+ {name:'International Dawn',icon:'🛫',line:'Welcome to Apex International: long-distance expresses and tight headways.',goal:'wait',mix:{express:.32},ltd:.35},
+ {name:'Heavy Freight',icon:'🏗️',line:'Industrial freight surges through the yard alongside regular passenger traffic.',goal:'ontime',mix:{goods:.35}},
+ {name:'Westbound Surge',icon:'⬅️',line:'A strong morning tide from the west, then a sharp reversal from the east.',goal:'gap',tide:true},
+ {name:'Signal Blackout',icon:'🔦',line:'Timetable boards and announcements fail mid-shift. Watch the signals directly.',goal:'wait',blackout:true},
+ {name:'Apex Crown',icon:'🏅',line:'Chapter 7 finale: a VIP, Limited expresses, and heavy branch traffic.',goal:'streak',goals:3,vip:true,ltd:.35,branchP:.65},
+ // Chapter 8: Continental Hub (36-40)
+ {name:'Continental Rush',icon:'🚄',line:'High-speed non-stop corridors dominate the schedule. Keep both through lines clear.',goal:'gap',mix:{nonstop:.28}},
+ {name:'Commuter Wave',icon:'🚇',line:'Passenger trains only: rapid local and express turnarounds keep every platform moving.',goal:'sat',nogoods:true,mix:{express:.32}},
+ {name:'Branch Labyrinth',icon:'🧭',line:'Most departures are bound for branch lines on both ends. Double-check every exit signal.',goal:'plan',branchP:.82},
+ {name:'Gridlock Alert',icon:'⚡',line:'OVERLOAD: severe delays and tight platform bookings across every track. Minimize losses.',goal:'loss',chaos:1,unfair:true,fairLine:'Severe delays across the network: recover as many trains on time as you can.'},
+ {name:'Hub Summit',icon:'🌐',line:'Chapter 8 finale: tidal rush, a VIP arrival, and three round challenges.',goal:'streak',goals:3,tide:true,vip:true},
+ // Chapter 9: Trans-Metro Central (41-45)
+ {name:'Swapped Signals',icon:'🔀',line:'PF 1 and PF 2 swap roles again while Limited expresses run at tight intervals.',goal:'wait',swap:true,ltd:.4},
+ {name:'Hyper Speed',icon:'⏩',line:'Double speed across Trans-Metro Central! Fewer trains, half the reaction window.',goal:'wait',fast:2,qscale:.45},
+ {name:'Inverted Patience',icon:'⏱️',line:'Passenger-only shift with reversed patience: locals demand priority over expresses.',goal:'ontime',nogoods:true,pat:{local:.5,express:1.6}},
+ {name:'Blackout Storm',icon:'🌩️',line:'OVERLOAD: chaos, late trains, and an overbooked junction. Stay calm and limit the damage.',goal:'loss',chaos:1,unfair:true,fairLine:'Chaos across the junction: keep the main lines moving and minimize delays.'},
+ {name:'Central Showcase',icon:'✨',line:'Chapter 9 finale: VIP protocol, branch routing, and three challenges.',goal:'streak',goals:3,vip:true,branchP:.75},
+ // Chapter 10: Grand Meridian (46-50)
+ {name:'Mirage Lines',icon:'🪞',line:'Boards go dark and guidance lies. Rely strictly on platform labels and train tags.',goal:'wait',blackout:true,falseflag:true},
+ {name:'Freight & Express',icon:'🚂',line:'Heavy freight meets rapid non-stop expresses. Guard the goods line and through tracks.',goal:'ontime',mix:{goods:.3,nonstop:.2}},
+ {name:'Twin Tide',icon:'🌊',line:'Massive directional waves from both ends with Limited expresses in every wave.',goal:'gap',tide:true,ltd:.45},
+ {name:'Final Overload',icon:'🔥',line:'OVERLOAD: the ultimate stress test before the finale. Every rule is pushed to the limit.',goal:'loss',chaos:1,unfair:true,fairLine:'The ultimate rush: keep every platform turning and minimize delays.'},
+ {name:'The Three Acts',icon:'🎭',line:'The grand 50-round finale, in three acts. Act I is an ordinary rush. In Act II the boards and announcements go dark. In Act III the guidance lies and a surge arrives. A VIP and Limited expresses run throughout.',goal:'streak',goals:3,acts:true,vip:true,ltd:.35,burst:[.66,.8]}
 ];
 const CHAOS={easy:{late:.4,early:.1,lr:[8,15]},normal:{late:.6,early:.15,lr:[10,25]},hard:{late:.8,early:.2,lr:[15,35]}}; // the harshness of a chaos round follows the level
 const FREIGHT={easy:.8,normal:1,hard:1.15}; // the goods share of a freight round, by level
@@ -1371,9 +1397,11 @@ const DENSE=1.3; // more trains in every round (1.2 on Easy) WITHOUT a longer ro
 const boostOf=r=>(r>=2&&!DEMO)?(lvKey()==='easy'?1.2:r<=7?DENSE:r<=14?1.15:1.25):1; // (rounds 8-14 already have +25% trains from trainMul, so the extra there is smaller; from round 16 the plan is long already)
 const CEIL_BOOST=()=>lvKey()==='easy'?1.18:1.28; // the same growth, applied to the journey score the ranks are measured against
 const totalFor=r=>Math.round(boostOf(r)*trainMul(r)*(r<=15?3+(r-1)+Math.floor((r-1)/2):(lvKey()==='hard'?24:Math.min(28,24+Math.ceil((r-15)*.4))))); // the plan: grows steadily to 24 trains by round 15, then slowly to 28 (Hard stays at 24); times TRAIN_MUL
+const ALL_PAX_ROUNDS=[33,38,43,47];
+const isAllPaxRound=r=>!DEMO&&ALL_PAX_ROUNDS.includes(r);
 function quotaFor(r){
  const st=stageFor(r),th=themeOf(r),q={};
- const types=th&&th.nogoods?st.types.filter(k=>k!=='goods'):st.types; // a passenger-only round has no goods trains at all (the same number of trains, shared among the other types)
+ const types=(th&&th.nogoods||isAllPaxRound(r))?st.types.filter(k=>k!=='goods'):st.types; // a passenger-only or all-passenger surge round has no goods trains at all
  for(const k of types)q[k]=1;
  if(r===st.from)for(const k of st.newTypes)q[k]=2;
  const qs=th&&th.qscale?(th.qscale>1.5&&lvKey()==='hard'?1.6:th.qscale):1; // Long Day is double on Easy and Normal; Hard's quicker pace and tighter patience make it 1.6 times
@@ -1461,11 +1489,11 @@ function loadProgress(){try{const r=parseInt(localStorage.getItem(K('sm_round'))
 let RUN={};try{RUN=JSON.parse(localStorage.getItem(K('sm_run'))||'{}')||{}}catch(e){RUN={}}
 function saveRun(){if(DEMO)return;try{localStorage.setItem(K('sm_run'),JSON.stringify(RUN))}catch(e){}}
 /* ---------- Promotions ----------
-   The journey is five chapters of five rounds (CH_LEN). After rounds 5, 10, 15 and 20 the station is promoted to a bigger place, but only if the player qualifies: the best result recorded for each round of the chapter (REC)
+   The journey is ten chapters of five rounds (CH_LEN). After rounds 5, 10, 15, 20, 25, 30, 35, 40 and 45 the station is promoted to a bigger place, but only if the player qualifies: the best result recorded for each round of the chapter (REC)
    must meet at least three of four targets (average stars, average satisfaction, average efficiency, points against a near-perfect play, QUAL). The targets depend on the level and rise a little with each chapter. Missing them costs nothing:
    the player replays any round of the chapter, only the best result of each round counts, and a replay adds only what it improves on to the journey score. The Daily has no chapters and is never gated. */
 const CH_LEN=5;
-const STATIONS=[{name:'Elmsworth Halt',cls:'hamlet',pop:'600'},{name:'Brackenford',cls:'village',pop:'4,500'},{name:'Stonebridge Junction',cls:'market town',pop:'28,000'},{name:'Ravensport Central',cls:'city',pop:'190,000'},{name:'Kingsmere Grand',cls:'regional capital',pop:'900,000'},{name:'Meridian Metropolis',cls:'metropolis',pop:'5 million'}];
+const STATIONS=[{name:'Elmsworth Halt',cls:'hamlet',pop:'600'},{name:'Brackenford',cls:'village',pop:'4,500'},{name:'Stonebridge Junction',cls:'market town',pop:'28,000'},{name:'Ravensport Central',cls:'city',pop:'190,000'},{name:'Kingsmere Grand',cls:'regional capital',pop:'900,000'},{name:'Meridian Metropolis',cls:'metropolis',pop:'5 million'},{name:'Apex International',cls:'megacity hub',pop:'8 million'},{name:'Continental Hub',cls:'continental gateway',pop:'12 million'},{name:'Trans-Metro Central',cls:'super-terminal',pop:'16 million'},{name:'Grand Meridian',cls:'flagship metropolis',pop:'22 million'}];
 const chapterOf=r=>Math.ceil(r/CH_LEN),stationOf=r=>STATIONS[Math.min(STATIONS.length-1,chapterOf(r)-1)];
 const isChapterEnd=r=>r%CH_LEN===0&&r<MAX_ROUND;
 const chapterRounds=ch=>Array.from({length:CH_LEN},(_,i)=>(ch-1)*CH_LEN+i+1);
@@ -1625,7 +1653,7 @@ window.__smOnBillingUpdate=function(payload){
   say(msg,'warn');
  }
 };
-const REFS={easy:[941,1246,1536,1997,3638,2461,2641,3148,2699,3484,3548,3051,4292,4072,5028,4889,4995,5110,5252,5240,5433,2617,5606,4536,5546,5597,5445,5221,4735,5321],normal:ROUND_REF,hard:[911,1317,1453,1781,2862,2524,2589,2679,2194,3415,3637,2695,3990,4151,4923,4846,4439,4739,4743,4785,4856,2514,4802,3314,4682,4684,4636,4411,3580,4512]}; // what a near-perfect play of each round earns on each level
+const REFS={easy:[941,1246,1536,1997,3638,2461,2641,3148,2699,3484,3548,3051,4292,4072,5028,4889,4995,5110,5252,5240,5433,2617,5606,4536,5546,5597,5445,5221,4735,5321,5420,5500,5580,5650,5720,5480,5620,5700,4550,5820,5720,2780,5780,4680,5860,5800,5880,5450,4500,5900],normal:ROUND_REF,hard:[911,1317,1453,1781,2862,2524,2589,2679,2194,3415,3637,2695,3990,4151,4923,4846,4439,4739,4743,4785,4856,2514,4802,3314,4682,4684,4636,4411,3580,4512,4620,4700,4780,4850,4920,4720,4840,4900,3680,5020,4950,2620,4980,3750,5060,5020,5080,4700,3720,5120]}; // what a near-perfect play of each round earns on each level
 const QUAL={easy:{st:1.4,sat:70,eff:60,pts:.45},normal:{st:1.8,sat:78,eff:68,pts:.55},hard:{st:2.0,sat:82,eff:74,pts:.65}};
 const qualFor=ch=>{const q=QUAL[lvKey()],k=ch-1;return{st:q.st+.05*k,sat:q.sat+1.0*k,eff:q.eff+1.0*k,pts:q.pts+.02*k}}; // a little harder with every chapter
 let REC={};try{REC=JSON.parse(localStorage.getItem(K('sm_rec'))||'{}')||{}}catch(e){REC={}}
@@ -1682,13 +1710,13 @@ function reset(round,score){ // on the Daily challenge the whole round is built 
 }
 function resetCore(round,score){
  perfRenderMs=0;perfFrames=0;nextDraw=0;lastFrame=0;
- round=round||roundList()[0];score=score||0;const Q=quotaFor(round),st=stageFor(round);const prev=S;
- S={t:0,spawnT:1.2,num:101,trains:[],claims:{E:[],W:[]},score:score,roundStart:score,round:round,quota:Q,remaining:{...Q},completed:{local:0,express:0,goods:0,nonstop:0},total:Object.values(Q).reduce((a,b)=>a+b,0),over:false,done:0,held:0,pops:[],flash:null,log:[],lossHeld:0,bestAtStart:best,stage:st,branches:branchSidesFor(round,st),streak:0,bestStreak:0,maxWait:0,planMiss:0,lateCount:0,gapCount:0,sidingUsed:0,earlyParked:0,goalsShown:false,goals:[],maint:null,satSum:0,satN:0,effSum:0,effN:0,effIdle:0,effBlock:0,brSeen:0,brGiven:0,vipWarned:false,vipDone:false,
+ round=round||roundList()[0];score=score||0;const allPax=isAllPaxRound(round),Q=quotaFor(round),st0=stageFor(round),st=allPax?{...st0,types:st0.types.filter(k=>k!=='goods')}:st0;const prev=S;
+ S={t:0,spawnT:1.2,num:101,trains:[],claims:{E:[],W:[]},score:score,roundStart:score,round:round,allPax,quota:Q,remaining:{...Q},completed:{local:0,express:0,goods:0,nonstop:0},total:Object.values(Q).reduce((a,b)=>a+b,0),over:false,done:0,held:0,pops:[],flash:null,log:[],lossHeld:0,bestAtStart:best,stage:st,branches:branchSidesFor(round,st),streak:0,bestStreak:0,maxWait:0,planMiss:0,lateCount:0,gapCount:0,sidingUsed:0,earlyParked:0,goalsShown:false,goals:[],maint:null,satSum:0,satN:0,effSum:0,effN:0,effIdle:0,effBlock:0,brSeen:0,brGiven:0,vipWarned:false,vipDone:false,
     dealMs:0,verTries:0,dealReady:false,
     particles:[],
     ovl:0,unfair:false,replay:!!REPL,theme:themeOf(round),fast:(themeOf(round)&&themeOf(round).fast)?(LEVEL==='easy'?1.5:themeOf(round).fast):0, // the round's theme (see THEMES) and, for a fast round, its speed
     goalSeen:{},closeT:1e9,mseed:1,lossTot:0,vipAt:-1, // these three are drawn in rollTimetable
-    lanes:LANES.map((l,i)=>({...l,idx:i,x0:(W-l.len)/2,busy:null,crowd:Math.floor(rnd(3,8)),pax:[],glow:0,enabled:st.lanes.includes(i),closed:false,closedT:0,warnT:0,maintKind:null}))};
+    lanes:LANES.map((l,i)=>{const base={...l,idx:i,x0:(W-l.len)/2,busy:null,crowd:Math.floor(rnd(3,8)),pax:[],glow:0,enabled:st.lanes.includes(i),closed:false,closedT:0,warnT:0,maintKind:null,allPaxConverted:false};return(allPax&&l.kind==='Goods')?{...base,name:'PF+',kind:'Flex',ok:['local','express'],label:'All-Passenger Surge · local or express',allPaxConverted:true}:base})};
  if(S.theme&&S.theme.swap){const a=S.lanes[1],b=S.lanes[2];for(const f of ['kind','ok','label']){const t=a[f];a[f]=b[f];b[f]=t}} // Switch Day: PF 1 and PF 2 swap roles (the labels on the platforms swap with them)
 
  {const sb=document.getElementById('speed');if(sb){if(S.fast){speed=1;sb.textContent='Speed '+S.fast+'x (round)'}else sb.textContent='Speed '+speed+'x';sb.disabled=!!S.fast}} // a fast round has its speed fixed
@@ -2014,7 +2042,7 @@ function showIntro(){
  $('riDots').innerHTML=Array.from({length:rmax(LEVEL)},(_,i)=>'<i'+(i<rn-1?' class="on"':i===rn-1?' class="cur"':'')+'></i>').join('');
  $('riDots').setAttribute('aria-label','Round '+rn+' of '+rmax(LEVEL));
  if(S.unfair)$('riKick').textContent+=' · ⚠ Overload';
- $('riNews').textContent=(LEVEL!=='daily'&&S.round>1&&(S.round-1)%CH_LEN===0&&!S.replay?'★ PROMOTED: '+stationOf(S.round).name+', a '+stationOf(S.round).cls+' of about '+stationOf(S.round).pop+' people. ':'')+(th?(th.unfair&&!S.unfair?th.fairLine:th.line)+(th.falseflag?(LEVEL==='easy'?' On Easy it lies for one train in three.':' It lies every time, and a wrong exit signal is not refused.'):'')+(th.blackout&&LEVEL==='easy'?' On Easy the boards fail only for the middle of the round.':th.blackout&&LEVEL==='hard'?' On Hard the late and early tags on the trains are gone too.':'')+(S.fast?' (Speed fixed at '+S.fast+'x.)':'')+' ':'')+(S.stage.entries&&S.stage.entries.length&&!first?'Some locals and expresses arrive on the dedicated '+(S.stage.entries.length>1?'entries (west and east)':'west entry')+', at an angle: they wait at the siding signal and can only go to PF 3 or PF 4. ':'')+(first?st.news.join(' '):(th?branchNote():(branchNote()||'Bring every train in safely, on the right platform and on time.')));
+ $('riNews').textContent=(LEVEL!=='daily'&&S.round>1&&(S.round-1)%CH_LEN===0&&!S.replay?'★ PROMOTED: '+stationOf(S.round).name+', a '+stationOf(S.round).cls+' of about '+stationOf(S.round).pop+' people. ':'')+(S.allPax?'⚡ ALL-PASSENGER SURGE: No goods trains today — GOODS is converted to PF+ for local & express trains. ':'')+(th?(th.unfair&&!S.unfair?th.fairLine:th.line)+(th.falseflag?(LEVEL==='easy'?' On Easy it lies for one train in three.':' It lies every time, and a wrong exit signal is not refused.'):'')+(th.blackout&&LEVEL==='easy'?' On Easy the boards fail only for the middle of the round.':th.blackout&&LEVEL==='hard'?' On Hard the late and early tags on the trains are gone too.':'')+(S.fast?' (Speed fixed at '+S.fast+'x.)':'')+' ':'')+(S.stage.entries&&S.stage.entries.length&&!first?'Some locals and expresses arrive on the dedicated '+(S.stage.entries.length>1?'entries (west and east)':'west entry')+', at an angle: they wait at the siding signal and can only go to PF 3 or PF 4. ':'')+(first?st.news.join(' '):(th?branchNote():(branchNote()||'Bring every train in safely, on the right platform and on time.')));
  $('riTrains').innerHTML=Object.keys(S.quota).map(k=>'<span><i style="background:'+TT[k].col+'"></i>'+TT[k].label+' ×'+S.quota[k]+(k==='express'&&S.sched&&S.sched.some(e=>e.ltd)?' ('+S.sched.filter(e=>e.ltd&&e.key==='express').length+' <b style="color:'+limType().col+'">Limited</b>)':'')+'</span>').join('');
  $('riGoals').innerHTML=(S.goals&&S.goals.length)?'<h3>Round challenge</h3>'+S.goals.map((id,i)=>'<div class="rgoal" style="--i:'+i+'"><span>🎯</span><span>'+esc(goalDef(id).text)+'</span><b>+'+GOAL_B+'</b></div>').join('')+'<div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>':'<h3>Round challenge</h3><div class="rgoal" style="--i:0"><span>🎯</span><span>Planning challenge...</span></div><div class="rn" style="margin-top:4px">Optional. Paid when you pass the round.</div>';
  const demoInfo=getFeatureDemo(S.round);
@@ -2261,7 +2289,7 @@ function countUp(id,to,ms){
 const streakBonus=n=>n<2?0:Math.min(25,5*(n-1)); // +5 for the 2nd perfect train in a row, +10 for the 3rd ... up to +25
 const VIP_COL='#a45cf0'; // a VIP train is royal purple with gold trim
 /* EMERGENCY TRAIN: in a few chosen rounds one non-stop train carries emergency supplies. A full-screen alert (the game stops until OK is tapped) warns the player shortly before it arrives. It must never stop, not even at the outer signal: the player has to clear its through line while it is still approaching. +EMGBONUS if it never stops; no penalty if it does. */
-const EMG_ROUNDS=[8,13,17,21,23,26],EMGBONUS=150,EMGPEN=-100*PEN,EMG_COL='#ff3b30',EMG_LEAD={easy:30,normal:25,hard:18},EMG_APPR=42; // EMG_APPR: its approach speed (a normal non-stop train arrives in about a second: too fast to clear)
+const EMG_ROUNDS=[8,13,17,21,23,26,32,36,41,44,48],EMGBONUS=150,EMGPEN=-100*PEN,EMG_COL='#ff3b30',EMG_LEAD={easy:30,normal:25,hard:18},EMG_APPR=42; // EMG_APPR: its approach speed (a normal non-stop train arrives in about a second: too fast to clear)
 const emgRound=()=>!!(S&&!DEMO&&LEVEL!=='daily'&&EMG_ROUNDS.includes(S.round)&&!tutOn()&&!(S.theme&&(S.theme.vip||S.theme.blackout||S.theme.falseflag||S.theme.unfair)));
 const SAT_FROM=80,SATB_MIN=50,SATB_MAX=200,VIPBONUS=150,VIPLATE=-50*PEN; // satisfaction bonus points at 80% / 100%; VIP rewards
 const PROMPT=3; // share of trains running late / early; seconds that count as "promptly" when recovering a late train
@@ -2727,6 +2755,9 @@ function buildPath(t,tg,tailKey,rebuild){ // rebuild: used at the exit, when the
    A siding leaves the approach line, holds one waiting train, and then runs straight into the platforms beside it (its island, or the goods line).
    So a parked train can be sent directly to one of those platforms while another train uses the approach line, and a priority train can pass it. */
 function sidingLanes(side,k){ // the platforms a siding leads straight to
+ if(side==='W'&&(k===3||(k===2&&!entryOn('W')))){
+  return S.lanes.filter(l=>l.enabled&&!l.thru&&(l.idx===3||l.idx===6||l.idx===4));
+ }
  const iy=INY[side]+ldy(side,k);let near=null,nd=1e9;
  for(const l of S.lanes){if(!l.enabled||l.thru)continue;const d=Math.abs(LY(l.idx)-iy);if(d<nd){nd=d;near=l}}
  if(!near)return[];
@@ -2875,7 +2906,7 @@ function challengeUrl(f){const n=playerName();return SHARE_URL+(SHARE_URL.indexO
 /* ---------- achievements ----------
    Badges kept on the device (sm_ach: id -> time unlocked). A banner announces each one as it is earned; they are listed under the Badges tab of the leaderboard. */
 const ACH=[
- {id:'journey',icon:'🏁',name:'All the way',desc:'Finish all 30 rounds'},
+ {id:'journey',icon:'🏁',name:'All the way',desc:'Finish all 50 rounds'},
  {id:'spotless',icon:'✨',name:'Spotless',desc:'Pass a round without losing a single point'},
  {id:'streak10',icon:'🔥',name:'On fire',desc:'A streak of 10 perfect trains'},
  {id:'goals',icon:'🎯',name:'Goal getter',desc:'Achieve every goal of a round'},
@@ -3262,14 +3293,15 @@ function finishTrain(t){
    Never closed: the through lines, the goods line, or the last open passenger track. */
 const WARN=20,WARN_ISLAND=25,NOENTRY=6;
 const mr=()=>{S.mseed=(S.mseed*16807)%2147483647;return S.mseed/2147483647},mrnd=(a,b)=>a+mr()*(b-a),mpick=a=>a[Math.floor(mr()*a.length)]; // the maintenance random numbers: a plain counter in S, so a copy of S repeats them exactly
+const lanesClear=ls=>ls.every(l=>!l.busy&&!S.trains.some(t=>t.state!=='gone'&&(t.lane===l||(t.target&&t.target.lane===l))));
 function tickMaintenance(dt){
  const m=maintOf(S.stage),M=S.maint;
  if(M){
   if(M.phase==='warn'){
    M.warnT-=dt;
    if(M.warnT<=0){
-    if(M.lanes.some(l=>l.busy)){M.warnT=.5;for(const l of M.lanes)l.warnT=.5} // still in use: wait until it has emptied
-    else{M.phase='closed';M.closedT=m.dur;for(const l of M.lanes){l.warnT=0;l.closed=true;l.closedT=m.dur}say(M.name+' is now closed for maintenance for '+m.dur+' seconds.','bad',3)}
+    if(!lanesClear(M.lanes)){M.warnT=.5;for(const l of M.lanes)l.warnT=.5} // still in use or incoming: wait until completely clear
+    else{const dur=M.dur||m.dur;M.phase='closed';M.closedT=dur;for(const l of M.lanes){l.warnT=0;l.closed=true;l.closedT=dur}say(M.name+' is now closed for maintenance for '+dur+' seconds.','bad',3)}
    }else for(const l of M.lanes)l.warnT=M.warnT;
   }else{
    M.closedT-=dt;
@@ -3285,15 +3317,20 @@ function tickMaintenance(dt){
 function startMaintenance(){
  const cand=l=>l.enabled&&!l.thru&&l.kind!=='Goods';
  const open=S.lanes.filter(cand);
+ const isLockout=S.round>30;
  let lanes=null,name='';
  if(S.stage.id>=4&&mr()<.35){ // a whole platform, if both its faces are built and another passenger track stays open
-  const ok=ISLANDS.filter((d,i)=>!(i===1&&S.stage.entries&&S.stage.entries.length&&!window.__noEntry)&&cand(S.lanes[d.top])&&cand(S.lanes[d.bottom])&&open.some(l=>l.idx!==d.top&&l.idx!==d.bottom)); // (with dedicated entries, island 2 is never closed as a whole: the entry trains can only use its two platforms)
+  const ok=ISLANDS.filter((d,i)=>!(i===1&&S.stage.entries&&S.stage.entries.length&&!window.__noEntry)&&cand(S.lanes[d.top])&&cand(S.lanes[d.bottom])&&open.some(l=>l.idx!==d.top&&l.idx!==d.bottom)&&(!isLockout||lanesClear([S.lanes[d.top],S.lanes[d.bottom]]))); // (with dedicated entries, island 2 is never closed as a whole: the entry trains can only use its two platforms)
   if(ok.length){const d=mpick(ok);lanes=[S.lanes[d.top],S.lanes[d.bottom]];name=d.name+' ('+lanes[0].name+' and '+lanes[1].name+')'}
  }
- if(!lanes&&open.length>1){const l=mpick(open);lanes=[l];name=l.name} // a single track, never the last open one
+ if(!lanes&&open.length>1){
+  const clearOpen=isLockout?open.filter(l=>lanesClear([l])):open;
+  if(clearOpen.length&&(open.length>1)){const l=mpick(clearOpen);lanes=[l];name=l.name}
+ }
  if(!lanes)return;
  const kind=lanes.length>1?'island':'track',secs=kind==='island'?WARN_ISLAND:WARN;
- S.maint={lanes,name,kind,phase:'warn',warnT:secs,closedT:0};
+ const dur=isLockout?Math.round(mrnd(10,15)):undefined;
+ S.maint={lanes,name,kind,phase:'warn',warnT:secs,closedT:0,dur};
  replanFor(lanes);
  for(const l of lanes){l.warnT=secs;l.maintKind=kind}
  say((kind==='island'?'Platform maintenance: ':'Track maintenance: ')+name+' will close in '+secs+' seconds. Finish with it soon!','bad',3);
@@ -3647,7 +3684,7 @@ function update(dt){
 function outerSig(sd){return{x:X(sd,1222),y:INY[sd]-30}}
 /* ONE siding on each side (k=1: the west siding is the upper one, leading to PF 1 and PF 2; the east one is the upper one too, leading to PF 3 and PF 4). The lower slot on the west side (k=2) is only ever the dedicated entry, from round 21; on the east side the one slot (k=1) becomes the entry from round 25.
    loopKs(side) lists the lines in a side's siding slots that exist right now (the siding, or the entry that has taken its place). */
-const loopKs=sd=>S.stage.loops?(entryOn(sd)&&entryK(sd)===2?[1,2]:[1]):[];
+const loopKs=sd=>S.stage.loops?(sd==='W'?(entryOn(sd)?[1,2,3]:[1,2]):[1]):[];
 function loopSig(sd,k){const d=ldy(sd,k);return{x:X(sd,992),y:INY[sd]+d+(d<0?-20:24)}}
 function exitSig(l,exitSide){return{x:exitSide==='W'?LW+16:LE-16,y:LY(l.idx)+13}}
 function trainHit(x,y){
@@ -4597,12 +4634,12 @@ function draw(){
   ctx.fillStyle='#e8c547';ctx.fillRect(l.x0+8,ly+8,l.len-16,2);
   ctx.fillStyle=l.busy?'#ff7a59':'#3ddc84';ctx.fillRect(l.x0+13,ly+28,4,24);
   ctx.fillStyle='#ffffff';ctx.font='700 24px "Chakra Petch",sans-serif';ctx.fillText(l.name,l.x0+24,ly+47);
-  const gbText='GOODS ONLY';
+  const gbText=l.allPaxConverted?'PAX SURGE · LOCAL/EXPRESS':'GOODS ONLY';
   ctx.font='700 18px "Chakra Petch",sans-serif';ctx.textAlign='right';
   const gbw=ctx.measureText(gbText).width;
   ctx.fillStyle='rgba(11,27,34,0.78)';ctx.fillRect(l.x0+l.len-gbw-24,ly+28,gbw+12,24);
   ctx.fillStyle=KC[l.kind];ctx.fillText(gbText,l.x0+l.len-18,ly+46);ctx.textAlign='left';
-  drawPiles(l);
+  if(!l.allPaxConverted)drawPiles(l);
   if(l.warnT>0){ // closing soon: flashing amber outline with a countdown
    const fl=.5+.5*Math.sin(performance.now()/160);
    ctx.save();ctx.strokeStyle='rgba(255,194,61,'+(.35+.65*fl)+')';ctx.lineWidth=3;ctx.strokeRect(l.x0-3,ly-39,l.len+6,32);
